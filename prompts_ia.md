@@ -88,9 +88,6 @@
   >
   > *"La idea es no estar actualizando a cada rato con archivos JSON."*
   >
-  > *"Puedes verificar models.py también."*
-  >
-  > *"Algo más. ¿No hace falta hacer migrate?"*
 
 * **Respuesta de la IA:**
   * Implementación de la señal de Django (`@receiver(post_save, sender=Mantenimiento)`) al final del archivo `api/models.py`. Cada vez que se crea un registro de mantención en la tabla `Mantenimiento`, el estado del equipo cambia automáticamente a `MANTENIMIENTO`.
@@ -141,7 +138,7 @@ al menos dos recomendaciones obtenidas, validadas y justificadas.
 ### Bloque 9: Gestión de secretos y configuración reproducible
 
 * **Prompt 9:**
-  > *"Revisa mi settings.py de Django para EV4. Tengo la SECRET_KEY, la contraseña de PostgreSQL y DEBUG=True escritos en el código. Recomiéndame cómo sacarlos del repositorio sin romper el despliegue en EC2 y cómo dejar un ejemplo reproducible para mis compañeros o el docente."*
+  > *"Revisa mi settings.py de Django. Tengo la SECRET_KEY, la contraseña de PostgreSQL y DEBUG=True escritos en el código. Recomiéndame cómo sacarlos del repositorio sin romper el despliegue en EC2"*
 
 * **Recomendación de la IA:**
   * Mover `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, credenciales de PostgreSQL y variables de AWS a variables de entorno.
@@ -162,7 +159,7 @@ al menos dos recomendaciones obtenidas, validadas y justificadas.
 ### Bloque 10: JWT, autorización y consumo desde el frontend
 
 * **Prompt 10:**
-  > *"Mi frontend usa formularios y sesión de Django, pero EV4 exige integración con JSON y JWT. ¿Cómo agrego una consola que obtenga el token, haga CRUD real y no rompa el diseño accesible del admin?"*
+  > *"Mi frontend usa formularios y sesión de Django, se exige integración con JSON y JWT. ¿Cómo agrego una consola que obtenga el token, haga CRUD real y no rompa el diseño personalizado accesible del admin?"*
 
 * **Recomendación de la IA:**
   * Mantener las plantillas y el CSS existentes; agregar una página nueva dentro del admin que consuma la API con `fetch`.
@@ -184,7 +181,7 @@ al menos dos recomendaciones obtenidas, validadas y justificadas.
 ### Bloque 11: Rate limiting, RDS, S3 y monitoreo
 
 * **Prompt 11:**
-  > *"Para EV4 necesito API Gateway con 2 solicitudes por segundo y ráfaga 5, RDS PostgreSQL separado y cifrado, S3 privado con SSE, CloudWatch con alarma y respaldos RDS. ¿Qué configuración mínima demuestra cada control y qué debo capturar como evidencia?"*
+  > *"Necesito API Gateway con 2 solicitudes por segundo y ráfaga 5, RDS PostgreSQL separado y cifrado, S3 privado con SSE, CloudWatch con alarma y respaldos RDS. ¿Qué configuración mínima demuestra cada control"*
 
 * **Recomendación de la IA:**
   * API Gateway HTTP API con integración privada hacia la EC2 del backend y throttling por etapa/ruta: rate 2, burst 5; probar con ráfaga de 10 solicitudes y capturar los `429`.
@@ -212,4 +209,10 @@ al menos dos recomendaciones obtenidas, validadas y justificadas.
   * **Motivo del descarte:** `localStorage` es accesible desde cualquier script y aumenta el impacto de un XSS. Se usó `sessionStorage`, que se borra al cerrar la pestaña, y se renderiza con `textContent`.
 * **Recomendación descartada 3:** "Usa el usuario `postgres` con la misma contraseña para la aplicación".
   * **Motivo del descarte:** RDS debe usar un usuario de aplicación con privilegios mínimos; el usuario administrador se reserva para tareas de mantenimiento. La contraseña se gestiona fuera del repositorio.
+ ### Bloque 13: Redacción
 
+ * **Prompt 12:**
+  > *"Ya teniendo todo esto puedes redactame el informe"*
+  
+* **Respuesta de la IA:**
+    * Utilizando la plantilla que enviaste, he generado el informe según lo que pide las instrucciones.
