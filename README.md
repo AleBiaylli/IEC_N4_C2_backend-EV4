@@ -39,10 +39,6 @@ flowchart LR
 | OWASP ZAP (DAST) | Escaneo pasivo/baseline sobre la URL autorizada. |
 | JWT | Access/refresh tokens con SimpleJWT y RBAC. |
 
-La configuración detallada, los comandos de AWS CLI y las capturas que se deben
-adjuntar están en [`docs/INFORME_EV4.md`](docs/INFORME_EV4.md) y el checklist de
-evidencias en [`docs/EVIDENCIAS_EV4.md`](docs/EVIDENCIAS_EV4.md).
-
 ---
 
 ## 2. Tecnologías
@@ -320,14 +316,6 @@ puede detectar y sus limitaciones. Ver `docs/INFORME_EV4.md` §5.
 
 ---
 
-## 10. Documentación y evidencias
-
-- [`docs/INFORME_EV4.md`](docs/INFORME_EV4.md): arquitectura, decisiones,
-  configuración AWS paso a paso, seguridad, SAST/DAST, monitoreo y respaldos.
-- [`docs/EVIDENCIAS_EV4.md`](docs/EVIDENCIAS_EV4.md): índice numerado de
-  evidencias y checklist de capturas.
-- [`docs/ACCESIBILIDAD_WCAG.md`](docs/ACCESIBILIDAD_WCAG.md): conformidad
-  WCAG 2.2 AA del panel administrativo.
 - [`prompts_ia.md`](prompts_ia.md): registro de recomendaciones de IA,
   validación con documentación oficial y decisiones de aplicación/descarte.
 
