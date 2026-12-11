@@ -1,0 +1,9 @@
+# Dependencias solo para desarrollo, pruebas y generación de evidencias.
+# Uso: python -m pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Lectura del PDF de la evaluación y utilidades de análisis
+pypdf==7.3.1
+
+# Cliente HTTP para probar la API y el rate limit
+requests==2.32.5

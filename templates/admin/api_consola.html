@@ -1,0 +1,179 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Consola de integración API | BuildCorp{% endblock %}
+{% block bodyclass %}{{ block.super }} bc-api-console{% endblock %}
+
+{# El encabezado de la página incluye su propio <h1>. #}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static "admin/css/buildcorp-api-console.css" %}" {% csp_nonce_attr %}>
+{% endblock %}
+
+{% block content %}
+<article id="api-console" class="bc-prose bc-api-console" data-api-base="/api/v1" aria-labelledby="bc-api-title">
+  <header class="bc-page-header">
+    <p class="bc-eyebrow">BuildCorp · EV4</p>
+    <h1 id="bc-api-title">Consola de integración API (JSON + JWT)</h1>
+    <p class="bc-page-lead">
+      Esta página demuestra el flujo exigido en la evaluación: el frontend obtiene un
+      token JWT, envía solicitudes JSON a la API REST y las operaciones quedan
+      persistidas en PostgreSQL. No usa formularios HTML tradicionales ni la sesión
+      de Django para las operaciones CRUD.
+    </p>
+    <p class="bc-page-meta">
+      Endpoints: <code>/api/v1/auth/token/</code> · <code>/api/v1/categorias/</code> ·
+      <code>/api/v1/herramientas/</code>
+    </p>
+  </header>
+
+  <div id="api-status" class="bc-callout" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-shield"></use></svg>
+    <p id="api-status-text"></p>
+  </div>
+
+  <section class="bc-api-card" aria-labelledby="bc-auth-title">
+    <h2 id="bc-auth-title">1. Autenticación JWT</h2>
+    <p>
+      Las credenciales se envían una sola vez al endpoint de token. El token de acceso
+      se guarda en <code>sessionStorage</code> (se borra al cerrar la pestaña) y se envía
+      en la cabecera <code>Authorization: Bearer &lt;token&gt;</code>.
+    </p>
+    <form id="auth-form" class="bc-form bc-api-form" autocomplete="on">
+      <div class="bc-field">
+        <label for="api-username">Usuario</label>
+        <input id="api-username" name="username" type="text" autocomplete="username"
+               required value="{{ user.username }}">
+      </div>
+      <div class="bc-field">
+        <label for="api-password">Contraseña</label>
+        <input id="api-password" name="password" type="password"
+               autocomplete="current-password" required>
+        <p class="bc-api-help">Se usa solo para solicitar el JWT; no se almacena en el navegador.</p>
+      </div>
+      <div class="bc-actions-inline">
+        <button class="bc-btn bc-btn-primary" type="submit">Obtener token JWT</button>
+        <button class="bc-btn bc-btn-link" type="button" id="api-logout-btn" hidden>
+          Cerrar sesión JWT
+        </button>
+      </div>
+    </form>
+    <p id="api-token-info" class="bc-api-token" aria-live="polite"></p>
+  </section>
+
+  <section id="api-crud-section" class="bc-api-card" aria-labelledby="bc-crud-title" hidden>
+    <h2 id="bc-crud-title">2. CRUD de categorías con JSON</h2>
+    <p>
+      Crear, listar, actualizar y eliminar categorías. Cada operación se envía como JSON
+      y se confirma con el código HTTP que devuelve la API.
+    </p>
+
+    <form id="categoria-form" class="bc-form bc-api-form">
+      <input type="hidden" id="categoria-id" name="id">
+      <div class="bc-field">
+        <label for="categoria-nombre">Nombre de la categoría</label>
+        <input id="categoria-nombre" name="nombre" type="text" maxlength="100" required>
+      </div>
+      <div class="bc-field">
+        <label for="categoria-descripcion">Descripción</label>
+        <textarea id="categoria-descripcion" name="descripcion" rows="3"
+                  maxlength="500"></textarea>
+      </div>
+      <div class="bc-actions-inline">
+        <button class="bc-btn bc-btn-primary" type="submit" id="categoria-guardar">
+          Crear categoría
+        </button>
+        <button class="bc-btn bc-btn-link" type="button" id="categoria-limpiar">
+          Limpiar formulario
+        </button>
+        <button class="bc-btn bc-btn-link" type="button" id="categoria-eliminar" hidden>
+          Eliminar categoría
+        </button>
+      </div>
+      <p class="bc-field bc-api-confirm" id="categoria-confirm-wrap" hidden>
+        <label>
+          <input type="checkbox" id="categoria-confirmar">
+          Confirmo que deseo eliminar la categoría seleccionada.
+        </label>
+      </p>
+    </form>
+
+    <div class="bc-actions-inline">
+      <button class="bc-btn" type="button" id="categoria-recargar">Recargar listado</button>
+      <span class="bc-api-count" id="categoria-count" aria-live="polite"></span>
+    </div>
+
+    <div class="bc-table-wrap">
+      <table class="bc-table">
+        <caption class="visually-hidden">Categorías registradas en la base de datos</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Descripción</th>
+            <th scope="col">Herramientas</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="categoria-tbody">
+          <tr><td colspan="5">Sin datos. Obtén un token y recarga el listado.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="api-herramientas-section" class="bc-api-card" aria-labelledby="bc-herramientas-title" hidden>
+    <h2 id="bc-herramientas-title">3. Lectura de herramientas (GET)</h2>
+    <p>
+      Consulta de solo lectura para verificar que la API devuelve el inventario real
+      almacenado en PostgreSQL, con categoría, estado y tarifa diaria.
+    </p>
+    <div class="bc-actions-inline">
+      <button class="bc-btn" type="button" id="herramientas-recargar">
+        Recargar herramientas
+      </button>
+      <span class="bc-api-count" id="herramientas-count" aria-live="polite"></span>
+    </div>
+    <div class="bc-table-wrap">
+      <table class="bc-table">
+        <caption class="visually-hidden">Herramientas registradas en la base de datos</caption>
+        <thead>
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Tarifa diaria</th>
+          </tr>
+        </thead>
+        <tbody id="herramienta-tbody">
+          <tr><td colspan="5">Sin datos. Obtén un token y recarga el listado.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bc-api-card" aria-labelledby="bc-api-notes-title">
+    <h2 id="bc-api-notes-title">Cómo se relaciona con la arquitectura EV4</h2>
+    <ul class="bc-check-list" role="list">
+      <li><strong>Frontend:</strong> esta página se sirve desde la EC2 de frontend o desde el backend y consume la API por HTTP.</li>
+      <li><strong>Backend:</strong> Django REST Framework valida el JWT, aplica permisos RBAC y devuelve JSON.</li>
+      <li><strong>Persistencia:</strong> cada operación CRUD modifica Amazon RDS PostgreSQL; puedes verificarlo recargando la tabla o el admin.</li>
+      <li><strong>API Gateway:</strong> en producción la base de la API apunta al endpoint de API Gateway, que aplica el límite de 2 solicitudes por segundo y ráfaga de 5.</li>
+      <li><strong>Token:</strong> se descarta al cerrar la pestaña; el refresh token permite renovar el acceso sin volver a pedir la contraseña.</li>
+    </ul>
+    <p class="bc-actions-inline">
+      <a class="bc-btn" href="/api/docs/" target="_blank" rel="noopener">Ver Swagger UI</a>
+      <a class="bc-btn bc-btn-link" href="{% url 'admin:index' %}">Volver al panel</a>
+    </p>
+  </section>
+</article>
+{% endblock %}
+
+{% block extrabody %}
+  {{ block.super }}
+  <script src="{% static "admin/js/buildcorp-api-console.js" %}" defer {% csp_nonce_attr %}></script>
+{% endblock %}

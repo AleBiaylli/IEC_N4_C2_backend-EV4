@@ -1,206 +1,343 @@
-# BuildCorp - Sistema de Gestión de Arriendo y Mantenimiento de Equipos de Obra
+# BuildCorp · Evaluación N.º 4 — Programación Backend
 
-Sistema backend completo desarrollado en **Django 4.x** y **Django REST Framework (DRF)** para la gestión de flota de herramientas, arriendos para contratistas y control de mantenimientos preventivos y correctivos en obras de construcción.
+Sistema de gestión de flota, arriendos y mantenimiento de equipos de obra,
+desarrollado con **Django REST Framework** y **PostgreSQL**, alineado con la
+arquitectura AWS exigida en EV4: **EC2 (frontend/backend), RDS, S3, API Gateway,
+CloudWatch, SonarQube y OWASP ZAP**.
 
----
-
-## Servidor en Producción (AWS EC2)
-
-- **IP Pública del Portal Web:** `http://44.220.131.111/`
-- **Panel Administrativo (Django Admin):** `http://44.220.131.111/admin/`
-- **Catálogo de Equipos:** `http://44.220.131.111/catalogo/`
-- **Carro de Solicitud:** `http://44.220.131.111/carro/`
-- **Documentación OpenAPI (Swagger):** `http://44.220.131.111/api/docs/`
+> Proyecto reutilizado desde la Evaluación 3 y adaptado a los requisitos de EV4.
+> El diseño del portal y del panel administrativo accesible (WCAG 2.2 AA) se
+> mantiene sin cambios.
 
 ---
 
-## Arquitectura y Tecnologías
+## 1. Arquitectura objetivo
 
-- **Backend Framework:** Django 4.2 / Django REST Framework (DRF)
-- **Base de Datos:** PostgreSQL
-- **Servidor de Aplicaciones:** Gunicorn (WSGI)
-- **Servidor Web / Reverse Proxy:** Nginx
-- **Infraestructura Cloud:** AWS EC2 (Ubuntu Server 22.04 LTS)
-- **Seguridad:** Control de Acceso Basado en Roles (RBAC: `ADMIN` y `CONTRATISTA`)
-- **SimpleJWT (djangorestframework-simplejwt):** Autenticación basada en Tokens JSON Web (JWT) para el consumo seguro e independiente de los endpoints de la API REST.
-- **CoreApi / OpenAPI:** Esquematización y generación de la documentación interactiva de la API endpoints mediante Swagger UI y ReDoc.
-- **Bootstrap 5:** Framework de diseño front-end para la creación de plantillas responsivas, modales de confirmación, tablas dinamizadas y tarjetas visuales de inventario.
----
-
-## Características Principales
-
-1. **Control de Acceso Basado en Roles (RBAC):**
-   - **Usuario Anónimo:** Visualización del catálogo de herramientas de obra.
-   - **Usuario Contratista:** Selección de equipos, carrito persistente, simulación de pasarela Webpay/Transbank, firma digital de contratos, devolución de activos y gestión de arriendos.
-   - **Usuario Administrador:** Acceso completo al Dashboard de monitoreo con gráficos en tiempo real, gestión de morosidades, programación de mantenimientos y administración centralizada mediante Django Admin y OpenAPI Docs.
-
-2. **Gestión de Flota e Inventario Dinámico:**
-   - Cálculo en tiempo real de disponibilidad por modelo de herramienta (`DISPONIBLE`, `EN_USO`, `MANTENIMIENTO`).
-   - Seguimiento de horómetros acumulados y tarifarios diarios en CLP.
-
-3. **Automatización de Negocio (Django Signals):**
-   - Transición automática del estado del activo a `MANTENIMIENTO` al registrar bitácoras técnicas mediante el evento `@receiver(post_save, sender=Mantenimiento)`.
-
-4. **Pasarela de Pago y Firma Digital:**
-   - Procesamiento atómico de arriendos con simulación de pasarela Transbank Webpay Plus y generación de firmas digitales hash por contrato.
-
----
-
-## Instrucciones de Desarrollo Local
-
-### 1. Clonar el repositorio
-```bash
-git clone https://github.com/AleBiaylli/IEC_N4_C2_backend-EV3.git
-cd IEC_N4_C2_backend-EV3
+```mermaid
+flowchart LR
+    U[Usuario / navegador] -->|HTTPS| CF[CloudFront + OAC]
+    U -->|HTTPS| AG[API Gateway HTTP API\nThrottle 2 req/s · burst 5]
+    CF --> S3[(Amazon S3\nSSE · Block Public Access)]
+    AG --> EC2B[EC2 Backend\nDjango + DRF + Gunicorn]
+    EC2F[EC2 Frontend\nNginx / estáticos] --> EC2B
+    EC2B -->|TLS 5432| RDS[(Amazon RDS PostgreSQL\nCifrado en reposo)]
+    EC2B -->|IAM Role| S3
+    EC2B -->|logs/métricas| CW[CloudWatch\nAlarma CPU + SNS]
+    SQ[SonarQube\nSAST] -.-> EC2B
+    ZAP[OWASP ZAP\nDAST] -.-> AG
 ```
 
-### 2. Crear y activar el entorno virtual
+| Componente | Implementación en el proyecto |
+|---|---|
+| EC2 frontend | Portal web y panel administrativo accesible. |
+| EC2 backend | Django + DRF + Gunicorn detrás de Nginx. |
+| RDS PostgreSQL | Persistencia de las 6 entidades del dominio. |
+| S3 | Estáticos/media con `django-storages` y CloudFront + OAC. |
+| API Gateway | HTTP API con throttling 2 req/s y burst 5. |
+| CloudWatch | Métricas de EC2, logs del backend y alarma con SNS. |
+| SonarQube (SAST) | Análisis estático del código Python/Django. |
+| OWASP ZAP (DAST) | Escaneo pasivo/baseline sobre la URL autorizada. |
+| JWT | Access/refresh tokens con SimpleJWT y RBAC. |
+
+La configuración detallada, los comandos de AWS CLI y las capturas que se deben
+adjuntar están en [`docs/INFORME_EV4.md`](docs/INFORME_EV4.md) y el checklist de
+evidencias en [`docs/EVIDENCIAS_EV4.md`](docs/EVIDENCIAS_EV4.md).
+
+---
+
+## 2. Tecnologías
+
+- **Backend:** Django 6.1, Django REST Framework 3.18, SimpleJWT 5.5.
+- **Base de datos:** PostgreSQL (Amazon RDS en producción; SQLite solo para pruebas).
+- **Documentación API:** drf-spectacular (Swagger UI y ReDoc).
+- **Frontend:** plantillas Django + Bootstrap 5 + panel administrativo accesible.
+- **Estáticos:** WhiteNoise en EC2; `django-storages` + S3 + CloudFront en AWS.
+- **Servidor de aplicación:** Gunicorn + Nginx.
+- **Configuración:** variables de entorno (`python-dotenv` en desarrollo).
+- **Calidad/seguridad:** SonarQube, OWASP ZAP, pruebas automatizadas de Django.
+
+---
+
+## 3. Estructura del repositorio
+
+```text
+IEC_N4_C2_backend_EV4/
+├── IEC_N4_C2_backend/          # settings, urls, wsgi
+├── api/                        # modelos, serializers, viewsets, vistas web y pruebas
+│   ├── tests_ev4.py            # pruebas JWT + CRUD + carro + checkout
+│   └── tests_admin_accesibilidad.py
+├── templates/admin/            # panel accesible + consola API JWT
+├── static/admin/               # CSS/JS propios del panel y de la consola
+├── docs/
+│   ├── INFORME_EV4.md          # informe técnico y configuración AWS
+│   ├── EVIDENCIAS_EV4.md       # índice numerado de evidencias
+│   └── ACCESIBILIDAD_WCAG.md   # declaración técnica WCAG 2.2 AA
+├── .env.example                # plantilla de variables (sin secretos)
+├── sonar-project.properties    # configuración de SonarQube (SAST)
+├── requirements.txt            # dependencias de ejecución
+└── requirements-dev.txt        # pruebas y utilidades
+```
+
+---
+
+## 4. Puesta en marcha local
+
+### 4.1 Requisitos
+
+- Python 3.12+
+- PostgreSQL 15+ (o `DB_ENGINE=django.db.backends.sqlite3` para pruebas)
+
+### 4.2 Entorno virtual y dependencias
+
 ```bash
 python -m venv .venv
-
-# En Windows (PowerShell):
+# Windows PowerShell
 .venv\Scripts\activate
-
-# En Linux/macOS:
+# Linux/macOS
 source .venv/bin/activate
-```
 
-### 3. Instalar dependencias
-```bash
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Configurar e integrar la base de datos local
+### 4.3 Variables de entorno
+
+Copia la plantilla y ajusta los valores:
+
+```bash
+copy .env.example .env      # Windows
+cp .env.example .env        # Linux/macOS
+```
+
+`.env` está en `.gitignore`: **nunca** se versiona. Las variables principales son:
+
+| Variable | Uso |
+|---|---|
+| `DJANGO_SECRET_KEY` | Clave secreta de Django (obligatoria con `DEBUG=False`). |
+| `DJANGO_DEBUG` | `True` solo en desarrollo. |
+| `DJANGO_ALLOWED_HOSTS` | Dominios/IP permitidos, separados por coma. |
+| `DB_ENGINE` | `django.db.backends.postgresql` o `...sqlite3` para pruebas. |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Conexión a PostgreSQL/RDS. |
+| `DB_SSLMODE` | `require` en RDS para forzar TLS. |
+| `USE_S3` | Activa el almacenamiento en S3. |
+| `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_REGION_NAME` | Bucket y región. |
+| `AWS_S3_CUSTOM_DOMAIN` | Dominio de CloudFront con OAC. |
+| `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | Duración de los tokens. |
+| `DRF_THROTTLE_ANON`, `DRF_THROTTLE_USER` | Límites de defensa en profundidad. |
+
+### 4.4 Base de datos y datos iniciales
+
 ```bash
 python manage.py migrate
 python manage.py loaddata backup_usuarios.json backup_datos.json
-```
-
-### 5. Iniciar el servidor de desarrollo
-```bash
+python manage.py createsuperuser
+python manage.py collectstatic --noinput
 python manage.py runserver
 ```
 
-El proyecto estará accesible localmente en `http://127.0.0.1:8000/`.
-Y la IP Pública de AWS EC2 funcional en `http://44.220.131.111/`.
-En caso de cambio de cambio de la ip pública, settings, se definen en ALLOWED_HOSTS = ['44.220.131.111', '52.90.156.139', 'localhost', '127.0.0.1']
+Portal: `http://127.0.0.1:8000/`
+Admin accesible: `http://127.0.0.1:8000/admin/`
+Swagger: `http://127.0.0.1:8000/api/docs/`
+Consola JWT: `http://127.0.0.1:8000/admin/api-consola/`
 
 ---
 
-## Instrucciones de Despliegue en AWS EC2 (Producción)
+## 5. API REST y JWT
 
-### 1. Preparación de directorio y permisos en el servidor
+### 5.1 Endpoints principales
+
+| Método | Endpoint | Descripción | Permiso |
+|---|---|---|---|
+| POST | `/api/v1/auth/token/` | Obtiene access/refresh + rol. | Público |
+| POST | `/api/v1/auth/token/refresh/` | Renueva el access token. | Público (refresh válido) |
+| GET/POST | `/api/v1/categorias/` | Lista/crea categorías. | Lectura pública; escritura ADMIN |
+| GET/PUT/PATCH/DELETE | `/api/v1/categorias/{id}/` | CRUD de categoría. | Lectura pública; escritura ADMIN |
+| GET/POST | `/api/v1/herramientas/` | Lista/crea herramientas. | Lectura pública; escritura ADMIN |
+| GET/POST | `/api/v1/contratistas/` | Lista/crea contratistas. | Autenticado; escritura ADMIN |
+| GET/POST | `/api/v1/alquileres/` | Lista/crea alquileres. | Autenticado/RBAC |
+| GET/POST | `/api/v1/mantenimientos/` | Lista/crea mantenimientos. | Autenticado; escritura ADMIN |
+| GET/POST/DELETE | `/api/v1/carro/` | Carro persistente del usuario. | Autenticado |
+| POST | `/api/v1/checkout/` | Genera contratos desde el carro. | CONTRATISTA |
+| GET | `/api/v1/mis-alquileres/` | Contratos del usuario (o todos si es ADMIN). | Autenticado |
+| PATCH | `/api/v1/alquileres/{id}/estado/` | Devuelve/atrasa/reactiva un contrato. | ADMIN; CONTRATISTA solo devolución propia |
+
+También existen acciones personalizadas: `POST /api/v1/herramientas/{id}/enviar_a_mantenimiento/`,
+`GET /api/v1/herramientas/disponibles/` y `POST /api/v1/contratistas/{id}/desbloquear/`.
+
+### 5.2 Ejemplo de autenticación y CRUD
+
 ```bash
-sudo mkdir -p /var/www/buildcorp
-sudo chown -R ubuntu:www-data /var/www/buildcorp
-cd /var/www/buildcorp
+# 1. Obtener tokens
+curl -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"TU_CONTRASEÑA"}'
+
+# 2. Crear una categoría con el access token
+curl -X POST http://127.0.0.1:8000/api/v1/categorias/ \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -d '{"nombre":"Andamios","descripcion":"Estructuras temporales"}'
+
+# 3. Verificar persistencia
+curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  http://127.0.0.1:8000/api/v1/categorias/
 ```
 
-### 2: Configurar PostgreSQL
+### 5.3 Integración desde el frontend
 
+La página **`/admin/api-consola/`** (solo staff) demuestra el flujo completo:
+
+1. Envía usuario/contraseña a `/api/v1/auth/token/`.
+2. Guarda el access token en `sessionStorage` y lo envía como `Bearer`.
+3. Ejecuta CRUD real de categorías con `fetch` + JSON.
+4. Renueva el token automáticamente con el refresh token ante un `401`.
+5. Inserta los datos con `textContent` para prevenir XSS.
+
+El código está en `static/admin/js/buildcorp-api-console.js` y conserva los
+tokens, temas y componentes accesibles de `buildcorp-admin.css`.
+
+---
+
+## 6. Seguridad implementada
+
+- **Contraseñas:** PBKDF2-SHA256 configurado explícitamente en `PASSWORD_HASHERS`;
+  nunca se almacenan en texto plano. Los fixtures de evidencia conservan los hashes.
+- **Secretos:** `SECRET_KEY`, credenciales de RDS y claves AWS se leen desde el
+  entorno; el repositorio solo incluye `.env.example`.
+- **Producción:** con `DJANGO_DEBUG=False` se activan `SECURE_SSL_REDIRECT`,
+  cookies `Secure`, HSTS, `SECURE_CONTENT_TYPE_NOSNIFF`, `X_FRAME_OPTIONS=DENY`
+  y `SECURE_PROXY_SSL_HEADER` si está detrás de un proxy.
+- **JWT:** access de 60 minutos, refresh de 1 día, header `Bearer`, RBAC por rol.
+- **Autorización:** `IsAdminOrReadOnly` y validación de propiedad del contratista.
+- **Rate limiting:** API Gateway (2 req/s, burst 5) + throttles de DRF como
+  defensa en profundidad si se accede directo a la EC2.
+- **RDS:** Security Group restringido al puerto 5432 desde el backend, cifrado en
+  reposo y `sslmode=require` para el tráfico.
+- **S3:** Block Public Access, SSE-S3/SSE-KMS, IAM mínimo, CloudFront + OAC y
+  URLs prefirmadas para archivos privados.
+- **XSS:** la consola API renderiza con `textContent`, no con `innerHTML`.
+
+---
+
+## 7. Pruebas
 
 ```bash
-sudo -u postgres psql
+# Con SQLite (no requiere PostgreSQL)
+DB_ENGINE=django.db.backends.sqlite3 python manage.py test api.tests_ev4 -v 2
 
- - **Una vez que aparezca el prompt postgres=#, ejecuta las siguientes consultas SQL una por una o todas juntas**
-
-
-SQL
-CREATE DATABASE bd_buildcorp;
-CREATE USER postgres WITH PASSWORD 'Biaylli20070';
-ALTER ROLE postgres SET client_encoding TO 'utf8';
-ALTER ROLE postgres SET default_transaction_isolation TO 'read committed';
-ALTER ROLE postgres SET timezone TO 'America/Santiago';
-GRANT ALL PRIVILEGES ON DATABASE bd_buildcorp TO postgres;
-\q
+# Suite completa (incluye accesibilidad del admin)
+DB_ENGINE=django.db.backends.sqlite3 python manage.py test -v 2
 ```
 
-### 3. Clonar repositorio e instalar entorno virtual
-```bash
-git clone https://github.com/AleBiaylli/IEC_N4_C2_backend-EV3.git .
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt #dependencias
-```
+Cobertura funcional de `api/tests_ev4.py` (11 casos):
 
-### 4. Migraciones, carga de datos y estáticos
-```bash
-python manage.py migrate
-python manage.py loaddata backup_usuarios.json backup_datos.json
-python manage.py collectstatic --noinput
-```
+- Token JWT con rol y datos del usuario.
+- Lectura anónima y escritura protegida.
+- CRUD de categorías con JWT.
+- Protección de categorías con herramientas asociadas.
+- Carro persistente, checkout atómico, control de stock y devolución.
+- Restricciones RBAC para contratistas y administradores.
+- Acceso a la consola API solo para staff.
 
-### 5. Configurar servicio Gunicorn (`/etc/systemd/system/gunicorn.service`)
+---
+
+## 8. Despliegue en AWS (resumen)
+
+1. **RDS PostgreSQL:** subred privada, cifrado en reposo, backups automáticos de
+   7 días, Security Group `sg-rds` que solo acepta 5432 desde `sg-backend`.
+2. **EC2 backend:** Gunicorn + Nginx, `.env` con `DJANGO_DEBUG=False`,
+   `DB_SSLMODE=require`, `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` del dominio.
+3. **EC2 frontend:** Nginx sirviendo estáticos o proxy al backend.
+4. **S3 + CloudFront:** bucket privado, SSE, Block Public Access, OAC y política
+   de bucket que solo permite lectura a CloudFront.
+5. **API Gateway HTTP API:** integración al backend, throttling 2 req/s y burst 5;
+   prueba de 10 solicitudes para observar `429`.
+6. **CloudWatch + SNS:** alarma de `CPUUtilization` y logs del backend.
+7. **Respaldos:** backups automáticos de RDS + snapshot manual antes de cambios.
+
+Los comandos completos y las capturas esperadas están en
+[`docs/INFORME_EV4.md`](docs/INFORME_EV4.md).
+
+### Gunicorn (ejemplo)
+
 ```ini
 [Unit]
-Description=Gunicorn daemon for BuildCorp Django Application
+Description=Gunicorn daemon for BuildCorp EV4
 After=network.target
 
 [Service]
 User=ubuntu
 Group=www-data
 WorkingDirectory=/var/www/buildcorp
-ExecStart=/var/www/buildcorp/.venv/bin/gunicorn --access-logfile - --workers 3 --bind unix:/var/www/buildcorp/buildcorp.sock buildcorp.wsgi:application
+EnvironmentFile=/var/www/buildcorp/.env
+ExecStart=/var/www/buildcorp/.venv/bin/gunicorn \
+  --access-logfile - --error-logfile - --workers 3 \
+  --bind unix:/var/www/buildcorp/buildcorp.sock \
+  IEC_N4_C2_backend.wsgi:application
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Habilitar servicio:
-```bash
-sudo systemctl daemon-reload
-sudo systemctl start gunicorn
-sudo systemctl enable gunicorn
-```
+### Nginx (ejemplo)
 
-### 6. Configurar Nginx (`/etc/nginx/sites-available/buildcorp`)
 ```nginx
 server {
     listen 80;
-    server_name 44.220.131.111;
+    server_name api.buildcorp.example;
 
     location /static/ {
         alias /var/www/buildcorp/staticfiles/;
     }
 
-    location /media/ {
-        alias /var/www/buildcorp/media/;
-    }
-
     location / {
-        include proxy_params;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_pass http://unix:/var/www/buildcorp/buildcorp.sock;
     }
 }
 ```
 
-Activar sitio y reiniciar Nginx:
+---
+
+## 9. SAST y DAST
+
 ```bash
-sudo ln -s /etc/nginx/sites-available/buildcorp /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl restart nginx
+# SonarQube (con servidor local o SonarCloud)
+sonar-scanner \
+  -Dsonar.projectKey=buildcorp-ev4 \
+  -Dsonar.sources=. \
+  -Dsonar.exclusions=**/migrations/**,**/staticfiles/**,**/.venv/**
+
+# OWASP ZAP Baseline sobre una URL autorizada
+zap-baseline.py -t https://TU_DOMINIO_AUTORIZADO/ -r zap-report.html
 ```
+
+La configuración estable de SonarQube está en `sonar-project.properties`.
+El informe debe comparar qué analiza cada herramienta, qué vulnerabilidades
+puede detectar y sus limitaciones. Ver `docs/INFORME_EV4.md` §5.
 
 ---
 
-## Flujo de Sincronización y Actualización en EC2
+## 10. Documentación y evidencias
 
-Para aplicar cambios nuevos del repositorio local en la instancia EC2:
-
-```bash
-cd /var/www/buildcorp
-source .venv/bin/activate
-git checkout -- .
-git pull origin main
-python manage.py collectstatic --noinput
-sudo systemctl restart gunicorn
-```
+- [`docs/INFORME_EV4.md`](docs/INFORME_EV4.md): arquitectura, decisiones,
+  configuración AWS paso a paso, seguridad, SAST/DAST, monitoreo y respaldos.
+- [`docs/EVIDENCIAS_EV4.md`](docs/EVIDENCIAS_EV4.md): índice numerado de
+  evidencias y checklist de capturas.
+- [`docs/ACCESIBILIDAD_WCAG.md`](docs/ACCESIBILIDAD_WCAG.md): conformidad
+  WCAG 2.2 AA del panel administrativo.
+- [`prompts_ia.md`](prompts_ia.md): registro de recomendaciones de IA,
+  validación con documentación oficial y decisiones de aplicación/descarte.
 
 ---
 
-## Datos del Autor
+## 11. Autor
 
 - **Desarrollador:** Alexander Biaylli Lagos Allilef
 - **Sección:** IEC_N4_C2
-- **Proyecto:** BuildCorp (Evaluación 3 - Backend)
+- **Evaluación:** N.º 4 — Programación Backend (Unidad 3: API RESTful, AWS,
+  integración y seguridad)
+- **Repositorio:** <https://github.com/AleBiaylli/IEC_N4_C2_backend-EV3>
+  (reutilizado para EV4 según las reglas de la evaluación)

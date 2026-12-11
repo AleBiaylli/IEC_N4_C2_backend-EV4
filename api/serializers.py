@@ -4,16 +4,38 @@ viceversa.
 """
 
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 
 from .models import (
-    CustomUser, Contratista, CategoriaHerramienta, 
-    Herramienta, Alquiler, Mantenimiento
+    CustomUser, Contratista, CategoriaHerramienta,
+    Herramienta, Alquiler, Mantenimiento, CarroItem
 )
 
 User = get_user_model()
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """JWT con datos mínimos del usuario para que el frontend adapte la UI."""
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["role"] = getattr(user, "role", "")
+        token["username"] = user.get_username()
+        return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = {
+            "id": self.user.id,
+            "username": self.user.get_username(),
+            "role": getattr(self.user, "role", ""),
+            "is_staff": self.user.is_staff,
+        }
+        return data
 
 
 class CustomUserSerializer(serializers.ModelSerializer):
@@ -54,7 +76,35 @@ class HerramientaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Herramienta
-        fields = ['id', 'codigo_activo', 'nombre', 'categoria', 'categoria_nombre', 'estado', 'estado_display', 'horas_uso_acumuladas']
+        fields = [
+            'id', 'codigo_activo', 'nombre', 'categoria', 'categoria_nombre',
+            'estado', 'estado_display', 'horas_uso_acumuladas', 'precio_por_dia'
+        ]
+
+
+class CarroItemSerializer(serializers.ModelSerializer):
+    """Ítem del carro persistente consumido por la API JSON."""
+
+    herramienta_detalle = HerramientaSerializer(source='herramienta', read_only=True)
+
+    class Meta:
+        model = CarroItem
+        fields = [
+            'id', 'herramienta', 'herramienta_detalle', 'cantidad',
+            'fecha_agregado'
+        ]
+        read_only_fields = ['id', 'fecha_agregado']
+
+    def validate_cantidad(self, value):
+        if value < 1:
+            raise serializers.ValidationError(
+                "La cantidad debe ser al menos 1."
+            )
+        if value > 20:
+            raise serializers.ValidationError(
+                "La cantidad máxima por solicitud es 20 unidades."
+            )
+        return value
 
 
 class AlquilerSerializer(serializers.ModelSerializer):
@@ -71,9 +121,17 @@ class AlquilerSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, data):
-        # Validación de coherencia en fechas
-        if data.get('fecha_devolucion_estimada') and data['fecha_devolucion_estimada'] <= timezone.now():
-            raise serializers.ValidationError({"fecha_devolucion_estimada": "La fecha estimada de devolución debe ser futura."})
+        # Validación de coherencia en fechas. En una actualización se permite
+        # mantener una fecha histórica (por ejemplo, un contrato ya atrasado)
+        # siempre que no se modifique.
+        fecha = data.get('fecha_devolucion_estimada')
+        if fecha and fecha <= timezone.now():
+            fecha_actual = getattr(self.instance, 'fecha_devolucion_estimada', None)
+            if self.instance is None or fecha != fecha_actual:
+                raise serializers.ValidationError({
+                    "fecha_devolucion_estimada":
+                    "La fecha estimada de devolución debe ser futura."
+                })
         return data
 
 

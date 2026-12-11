@@ -1,0 +1,38 @@
+{% load i18n %}
+<section id="bc-a11y-toolbar" class="a11y-toolbar" aria-label="{% translate 'Preferencias de accesibilidad' %}">
+  <h2 class="visually-hidden">{% translate 'Preferencias de accesibilidad' %}</h2>
+
+  <div class="a11y-group" role="group" aria-label="{% translate 'Tamaño del texto' %}">
+    <span class="a11y-group-label">{% translate 'Texto' %}</span>
+    <button type="button" class="a11y-btn" data-a11y-action="font-down" aria-label="{% translate 'Disminuir tamaño del texto' %}">
+      <span aria-hidden="true">A−</span>
+    </button>
+    <output id="a11y-font-value" class="a11y-value" aria-live="polite">100%</output>
+    <button type="button" class="a11y-btn" data-a11y-action="font-up" aria-label="{% translate 'Aumentar tamaño del texto' %}">
+      <span aria-hidden="true">A+</span>
+    </button>
+    <button type="button" class="a11y-btn a11y-btn-reset" data-a11y-action="font-reset" aria-label="{% translate 'Restablecer tamaño del texto al 100 por ciento' %}">
+      <span aria-hidden="true">↺</span>
+    </button>
+  </div>
+
+  <div class="a11y-group" role="group" aria-label="{% translate 'Opciones de visualización' %}">
+    <button type="button" class="a11y-btn a11y-toggle" data-a11y-action="contrast" aria-pressed="false">
+      <span class="a11y-icon" aria-hidden="true">◐</span>
+      <span class="a11y-text">{% translate 'Alto contraste' %}</span>
+    </button>
+    <button type="button" class="a11y-btn a11y-toggle" data-a11y-action="theme" aria-pressed="false">
+      <span class="a11y-icon" aria-hidden="true">☾</span>
+      <span class="a11y-text">{% translate 'Tema oscuro' %}</span>
+    </button>
+    <button type="button" class="a11y-btn a11y-toggle" data-a11y-action="motion" aria-pressed="false">
+      <span class="a11y-icon" aria-hidden="true">⏸</span>
+      <span class="a11y-text">{% translate 'Reducir movimiento' %}</span>
+    </button>
+  </div>
+
+  <a class="a11y-link" href="{% url 'admin_accesibilidad' %}">
+    <span aria-hidden="true">♿</span>
+    {% translate 'Accesibilidad' %}
+  </a>
+</section>

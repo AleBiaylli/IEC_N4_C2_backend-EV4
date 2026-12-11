@@ -1,0 +1,262 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static log admin_extras %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/css/dashboard.css" %}" {% csp_nonce_attr %}>{% endblock %}
+
+{% block bodyclass %}{{ block.super }} dashboard bc-dashboard{% endblock %}
+
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{# El dashboard ocupa todo el ancho y no muestra la barra lateral: el salto a la navegación no tendría destino. #}
+{% block skip-nav-link %}{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block content %}
+{% admin_dashboard_metrics as metrics %}
+<div id="content-main" class="bc-dashboard-main">
+
+  <section class="bc-hero" aria-labelledby="bc-hero-title">
+    <div class="bc-hero-copy">
+      <p class="bc-eyebrow">BuildCorp · IEC_N4_C2</p>
+      <h1 id="bc-hero-title">Centro de control de flota</h1>
+      <p class="bc-hero-lead">
+        Gestiona los equipos de obra, los contratos de arriendo, los contratistas
+        y los mantenimientos desde un panel accesible para todas las personas.
+      </p>
+      <p class="bc-hero-date">
+        <span class="visually-hidden">Fecha de hoy:</span>
+        {% now "l, j \d\e F \d\e Y" %}
+      </p>
+    </div>
+    <div class="bc-hero-actions" role="group" aria-labelledby="bc-quick-actions-title">
+      <h2 id="bc-quick-actions-title" class="bc-hero-actions-title">Accesos rápidos</h2>
+      <a class="bc-btn bc-btn-primary" href="{% url 'admin:api_herramienta_add' %}">
+        <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-plus"></use></svg>
+        Nueva herramienta
+      </a>
+      <a class="bc-btn" href="{% url 'admin:api_alquiler_add' %}">
+        <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-contract"></use></svg>
+        Nuevo alquiler
+      </a>
+      <a class="bc-btn" href="{% url 'admin:api_contratista_add' %}">
+        <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-building"></use></svg>
+        Nuevo contratista
+      </a>
+      <a class="bc-btn" href="{% url 'admin:api_mantenimiento_add' %}">
+        <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-wrench"></use></svg>
+        Registrar mantenimiento
+      </a>
+      <a class="bc-btn" href="{% url 'admin_api_consola' %}">
+        <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-shield"></use></svg>
+        Consola API JWT
+      </a>
+    </div>
+  </section>
+
+  {% if not metrics.disponible %}
+    <div class="bc-callout bc-callout-warning" role="alert">
+      <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-alert"></use></svg>
+      <div>
+        <strong>No fue posible cargar los indicadores.</strong>
+        <p>La base de datos no respondió. Puedes seguir usando los módulos de gestión; recarga la página para reintentar.</p>
+      </div>
+    </div>
+  {% else %}
+
+    {% if metrics.alertas %}
+      <section class="bc-alerts" aria-labelledby="bc-alerts-title">
+        <h2 id="bc-alerts-title" class="bc-section-title">Requieren tu atención</h2>
+        <ul class="bc-alert-list" role="list">
+          {% for alerta in metrics.alertas %}
+            <li class="bc-alert-item bc-alert-{{ alerta.nivel }}">
+              <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-alert"></use></svg>
+              <a href="{% url alerta.url_nombre %}">{{ alerta.texto }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <section class="bc-kpis" aria-labelledby="bc-kpis-title">
+      <h2 id="bc-kpis-title" class="bc-section-title">Indicadores de la flota</h2>
+      <ul class="bc-kpi-grid" role="list">
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-primary" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-tool"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Equipos registrados</p>
+            <p class="bc-kpi-value">{{ metrics.total_herramientas }}</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-success" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-shield"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Disponibles</p>
+            <p class="bc-kpi-value">{{ metrics.disponibles }}</p>
+            <div class="bc-progress" role="img" aria-label="Disponibilidad del {{ metrics.porcentaje_disponible }} por ciento">
+              <span class="bc-progress-bar" style="width: {{ metrics.porcentaje_disponible }}%"></span>
+            </div>
+            <p class="bc-kpi-hint">{{ metrics.porcentaje_disponible }}% de la flota</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-info" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-contract"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Equipos en uso</p>
+            <p class="bc-kpi-value">{{ metrics.en_uso }}</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-warning" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-wrench"></use></svg>
+            </span>
+            <p class="bc-kpi-label">En mantenimiento</p>
+            <p class="bc-kpi-value">{{ metrics.en_mantenimiento }}</p>
+            <p class="bc-kpi-hint">{{ metrics.mantenimientos_proximos }} programados en 30 días</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-primary" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-chart"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Alquileres activos</p>
+            <p class="bc-kpi-value">{{ metrics.alquileres_activos }}</p>
+            <p class="bc-kpi-hint">de {{ metrics.total_alquileres }} contratos históricos</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi{% if metrics.alquileres_atrasados %} bc-kpi-danger{% endif %}">
+            <span class="bc-kpi-icon bc-kpi-icon-danger" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-alert"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Devoluciones vencidas</p>
+            <p class="bc-kpi-value">{{ metrics.alquileres_atrasados }}</p>
+            <p class="bc-kpi-hint">Tarifa diaria comprometida: {{ metrics.tarifa_diaria_comprometida|clp }}</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-info" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-building"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Contratistas</p>
+            <p class="bc-kpi-value">{{ metrics.total_contratistas }}</p>
+            <p class="bc-kpi-hint">{{ metrics.contratistas_morosos }} bloqueados por morosidad</p>
+          </article>
+        </li>
+        <li>
+          <article class="bc-kpi">
+            <span class="bc-kpi-icon bc-kpi-icon-success" aria-hidden="true">
+              <svg class="bc-icon" focusable="false"><use href="#bc-users"></use></svg>
+            </span>
+            <p class="bc-kpi-label">Usuarios con acceso</p>
+            <p class="bc-kpi-value">{{ metrics.total_usuarios_staff }}</p>
+            <p class="bc-kpi-hint">Cuentas activas con permisos de administración</p>
+          </article>
+        </li>
+      </ul>
+    </section>
+  {% endif %}
+
+  <div class="bc-dashboard-columns">
+    <section class="bc-modules" aria-labelledby="bc-modules-title">
+      <h2 id="bc-modules-title" class="bc-section-title">Módulos de gestión</h2>
+      <div class="bc-module-grid">
+        {% for app in app_list %}
+          <article class="bc-module-card" aria-labelledby="bc-module-{{ app.app_label }}">
+            <h3 class="bc-module-title" id="bc-module-{{ app.app_label }}">
+              <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-folder"></use></svg>
+              {% if app.app_url %}<a href="{{ app.app_url }}">{{ app.name }}</a>{% else %}{{ app.name }}{% endif %}
+            </h3>
+            <ul class="bc-module-list" role="list">
+              {% for model in app.models %}
+                <li class="bc-module-item">
+                  <span class="bc-module-icon" aria-hidden="true">
+                    <svg class="bc-icon" focusable="false"><use href="#bc-{{ model.object_name|icono_modelo }}"></use></svg>
+                  </span>
+                  <div class="bc-module-body">
+                    <div class="bc-module-head">
+                      {% if model.admin_url %}
+                        <a class="bc-module-link" href="{{ model.admin_url }}">{{ model.name }}</a>
+                      {% else %}
+                        <span class="bc-module-link">{{ model.name }}</span>
+                      {% endif %}
+                      {% if model.add_url %}
+                        <a class="bc-module-add" href="{{ model.add_url }}" aria-label="Agregar {{ model.name }}">
+                          <svg class="bc-icon" aria-hidden="true" focusable="false"><use href="#bc-plus"></use></svg>
+                        </a>
+                      {% endif %}
+                    </div>
+                    <p class="bc-module-desc">{{ model.object_name|descripcion_modelo }}</p>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% empty %}
+          <p class="bc-empty">No hay módulos disponibles para tu cuenta.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="bc-dashboard-aside" aria-label="Actividad y ayuda">
+      <section class="bc-panel" aria-labelledby="bc-activity-title">
+        <h2 id="bc-activity-title" class="bc-section-title">Mi actividad reciente</h2>
+        {% get_admin_log 8 as admin_log for_user user %}
+        {% if not admin_log %}
+          <p class="bc-empty">Todavía no registras acciones en el panel.</p>
+        {% else %}
+          <ul class="bc-activity-list" role="list">
+            {% for entry in admin_log %}
+              <li class="bc-activity-item">
+                <span class="visually-hidden">
+                  {% if entry.is_addition %}Agregado:{% elif entry.is_change %}Modificado:{% elif entry.is_deletion %}Eliminado:{% endif %}
+                </span>
+                {% if entry.is_deletion or not entry.get_admin_url %}
+                  <span class="bc-activity-object">{{ entry.object_repr }}</span>
+                {% else %}
+                  <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+                {% endif %}
+                <span class="bc-activity-meta">
+                  {% if entry.content_type %}{{ entry.content_type.name|capfirst }}{% else %}Contenido desconocido{% endif %}
+                  · <time datetime="{{ entry.action_time|date:'c' }}">{{ entry.action_time|date:"d/m/Y H:i" }}</time>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+
+      <section class="bc-a11y-promo" aria-labelledby="bc-a11y-promo-title">
+        <h2 id="bc-a11y-promo-title" class="bc-section-title">Accesibilidad del panel</h2>
+        <p>Este panel sigue las pautas <strong>WCAG 2.2 nivel AA</strong>. Puedes ajustar el tamaño del texto, activar alto contraste, cambiar a tema oscuro y reducir el movimiento desde la barra superior.</p>
+        <ul class="bc-check-list" role="list">
+          <li>Navegación completa con teclado.</li>
+          <li>Foco visible en todos los controles.</li>
+          <li>Etiquetas y mensajes para lectores de pantalla.</li>
+        </ul>
+        <a class="bc-btn bc-btn-link" href="{% url 'admin_accesibilidad' %}">Leer la declaración de accesibilidad</a>
+      </section>
+
+      <section class="bc-panel" aria-labelledby="bc-links-title">
+        <h2 id="bc-links-title" class="bc-section-title">Enlaces del sistema</h2>
+        <ul class="bc-link-list" role="list">
+          <li><a href="/">Portal web BuildCorp</a></li>
+          <li><a href="/catalogo/">Catálogo de equipos</a></li>
+          <li><a href="/api/docs/">Documentación de la API</a></li>
+          <li><a href="{% url 'admin_api_consola' %}">Consola de integración API (JWT)</a></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

@@ -1,0 +1,88 @@
+/* ==========================================================================
+   BUILDCORP · CONSOLA DE INTEGRACIÓN API (JSON + JWT)
+   Estilos propios de la página /admin/api-consola/. Reutiliza los tokens y
+   componentes de buildcorp-admin.css para mantener el diseño del panel.
+   ========================================================================== */
+
+[hidden] {
+    display: none !important;
+}
+
+.bc-api-console .bc-api-card {
+    margin: 1.5rem 0;
+    padding: 1.25rem 1.35rem;
+    background: var(--bc-surface);
+    border: 1px solid var(--bc-border);
+    border-radius: var(--bc-radius);
+    box-shadow: var(--bc-shadow-sm);
+}
+
+.bc-api-console .bc-api-card > h2 {
+    margin-top: 0;
+}
+
+.bc-api-console .bc-api-form {
+    max-width: 46rem;
+}
+
+.bc-api-console .bc-api-help,
+.bc-api-console .bc-api-count {
+    color: var(--bc-muted);
+    font-size: 0.9375rem;
+}
+
+.bc-api-console .bc-api-token {
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--bc-surface-alt);
+    border-left: 4px solid var(--bc-primary);
+    border-radius: var(--bc-radius-sm);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.bc-api-console .bc-api-confirm {
+    padding: 0.75rem 0.9rem;
+    background: var(--bc-warning-bg);
+    border: 1px solid var(--bc-warning);
+    border-radius: var(--bc-radius-sm);
+}
+
+.bc-api-console .bc-api-confirm label {
+    margin: 0;
+}
+
+.bc-api-console code {
+    padding: 0.1rem 0.35rem;
+    background: var(--bc-surface-alt);
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+}
+
+.bc-api-console .bc-table {
+    min-width: 42rem;
+}
+
+.bc-api-console .bc-table td:last-child,
+.bc-api-console .bc-table th:last-child {
+    white-space: nowrap;
+}
+
+.bc-api-console .bc-api-table-btn {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.875rem;
+}
+
+.bc-api-console .bc-api-empty {
+    color: var(--bc-muted);
+    font-style: italic;
+}
+
+@media (max-width: 700px) {
+    .bc-api-console .bc-api-card {
+        padding: 1rem;
+    }
+}

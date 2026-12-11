@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import transaction
+from django.db.models import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from datetime import timedelta
@@ -22,6 +23,7 @@ from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+import hashlib
 
 from .models import (
     CustomUser, Contratista, CategoriaHerramienta, 
@@ -30,7 +32,8 @@ from .models import (
 from .serializers import (
     CustomUserSerializer, ContratistaSerializer, 
     CategoriaHerramientaSerializer, HerramientaSerializer, 
-    AlquilerSerializer, MantenimientoSerializer
+    AlquilerSerializer, MantenimientoSerializer, CarroItemSerializer,
+    CustomTokenObtainPairSerializer
 )
 
 # ==============================================================================
@@ -70,12 +73,24 @@ class CategoriaHerramientaViewSet(viewsets.ModelViewSet):
     """
     API REST para la gestión CRUD de Categorías de Herramientas.
     """
-    queryset = CategoriaHerramienta.objects.all()
+    queryset = CategoriaHerramienta.objects.order_by('nombre')
     serializer_class = CategoriaHerramientaSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsAdminOrReadOnly]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['nombre', 'descripcion']
     ordering_fields = ['nombre']
+
+    def destroy(self, request, *args, **kwargs):
+        """Evita eliminar categorías con herramientas asociadas (PROTECT)."""
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "No se puede eliminar la categoría porque tiene "
+                           "herramientas asociadas. Reasigna o elimina primero "
+                           "esas herramientas."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
 
 class HerramientaViewSet(viewsets.ModelViewSet):
@@ -83,7 +98,7 @@ class HerramientaViewSet(viewsets.ModelViewSet):
     API REST para la gestión de Flota y Equipos.
     Incluye filtrado por disponibilidad/categoría y acciones personalizadas para mantenimiento.
     """
-    queryset = Herramienta.objects.select_related('categoria').all()
+    queryset = Herramienta.objects.select_related('categoria').order_by('nombre')
     serializer_class = HerramientaSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -664,28 +679,338 @@ def pagina_no_encontrada_view(request, exception=None):
 
 
 # ==============================================================================
-# 5. CLASES REST API COMPLEMENTARIAS
+# 5. CLASES REST API COMPLEMENTARIAS (FLUJO DEL CONTRATISTA)
 # ==============================================================================
 
+class StockInsuficienteError(Exception):
+    """Error de negocio cuando no hay unidades disponibles para el checkout."""
+
+    def __init__(self, nombre, solicitadas, disponibles):
+        self.nombre = nombre
+        self.solicitadas = solicitadas
+        self.disponibles = disponibles
+        super().__init__(
+            f"Stock insuficiente para '{nombre}': se solicitaron "
+            f"{solicitadas} unidad(es) y hay {disponibles} disponible(s)."
+        )
+
+
 class CustomTokenObtainPairView(TokenObtainPairView):
-    pass
+    """Entrega access/refresh + rol del usuario para el frontend."""
+
+    serializer_class = CustomTokenObtainPairSerializer
+
 
 class CarroHerramientasView(APIView):
+    """
+    Carro persistente del usuario autenticado.
+
+    GET    /api/v1/carro/                 Lista los ítems guardados.
+    POST   /api/v1/carro/                 Agrega o actualiza un ítem.
+    DELETE /api/v1/carro/?herramienta=ID  Quita un ítem del carro.
+    """
+
     permission_classes = [permissions.IsAuthenticated]
+
     def get(self, request):
-        return Response({"status": "Carro activo API REST"})
+        items = (
+            CarroItem.objects.filter(usuario=request.user)
+            .select_related('herramienta', 'herramienta__categoria')
+            .order_by('id')
+        )
+        serializer = CarroItemSerializer(items, many=True)
+        return Response({"count": items.count(), "results": serializer.data})
+
+    def post(self, request):
+        serializer = CarroItemSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        herramienta = serializer.validated_data['herramienta']
+        cantidad = serializer.validated_data.get('cantidad', 1)
+
+        item, creado = CarroItem.objects.update_or_create(
+            usuario=request.user,
+            herramienta=herramienta,
+            defaults={'cantidad': cantidad},
+        )
+        salida = CarroItemSerializer(item)
+        return Response(
+            salida.data,
+            status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
+        )
+
+    def delete(self, request):
+        herramienta_id = (
+            request.query_params.get('herramienta')
+            or request.data.get('herramienta')
+        )
+        if not herramienta_id:
+            return Response(
+                {"detail": "Indica la herramienta con ?herramienta=<id>."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        eliminados, _ = CarroItem.objects.filter(
+            usuario=request.user, herramienta_id=herramienta_id
+        ).delete()
+        if not eliminados:
+            return Response(
+                {"detail": "El ítem no existe en el carro del usuario."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class CheckoutAlquilerView(APIView):
+    """
+    Procesa el carro del contratista y genera los contratos de alquiler.
+
+    POST /api/v1/checkout/
+    Body JSON: {"responsable_obra": "...", "dias_estimados": 7,
+                "firma_digital": "opcional"}
+    """
+
     permission_classes = [permissions.IsAuthenticated]
+
     def post(self, request):
-        return Response({"status": "Checkout realizado"})
+        user = request.user
+        if user.is_staff or getattr(user, 'role', None) == 'ADMIN':
+            return Response(
+                {"detail": "Las cuentas de administración no generan contratos "
+                           "de arriendo desde el checkout."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            dias = int(request.data.get('dias_estimados', 7))
+        except (TypeError, ValueError):
+            return Response(
+                {"dias_estimados": ["Debe ser un número entero."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not 1 <= dias <= 365:
+            return Response(
+                {"dias_estimados": ["Debe estar entre 1 y 365 días."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        responsable = (request.data.get('responsable_obra') or '').strip()
+        if not responsable:
+            return Response(
+                {"responsable_obra": ["Este campo es obligatorio."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        firma = (request.data.get('firma_digital') or '').strip()
+        if not firma:
+            # Firma determinista por usuario y momento; nunca queda vacía.
+            firma = hashlib.sha256(
+                f"{user.pk}:{timezone.now().isoformat()}".encode('utf-8')
+            ).hexdigest()
+
+        items = list(
+            CarroItem.objects.filter(usuario=user)
+            .select_related('herramienta')
+            .order_by('id')
+        )
+        if not items:
+            return Response(
+                {"detail": "El carro de solicitudes está vacío."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        contratista, _ = Contratista.objects.get_or_create(
+            usuario=user,
+            defaults={
+                'rut': f'PEND-{user.pk}',
+                'razon_social': f'Empresa {user.username}',
+                'telefono': '+56900000000',
+            },
+        )
+        if contratista.bloqueado_por_morosidad:
+            return Response(
+                {"detail": "Operación bloqueada por morosidad activa."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        creados = []
+        total_estimado = 0
+        try:
+            with transaction.atomic():
+                for item in items:
+                    unidades = list(
+                        Herramienta.objects.select_for_update()
+                        .filter(
+                            nombre=item.herramienta.nombre,
+                            estado='DISPONIBLE',
+                        )
+                        .order_by('id')[:item.cantidad]
+                    )
+                    if len(unidades) < item.cantidad:
+                        raise StockInsuficienteError(
+                            item.herramienta.nombre,
+                            item.cantidad,
+                            len(unidades),
+                        )
+
+                    for herramienta in unidades:
+                        herramienta.estado = 'EN_USO'
+                        herramienta.save(update_fields=['estado'])
+
+                        alquiler = Alquiler.objects.create(
+                            contratista=contratista,
+                            herramienta=herramienta,
+                            fecha_devolucion_estimada=(
+                                timezone.now() + timedelta(days=dias)
+                            ),
+                            responsable_obra=responsable,
+                            firma_digital=firma,
+                            estado='ACTIVO',
+                        )
+                        creados.append(alquiler)
+                        total_estimado += herramienta.precio_por_dia * dias
+
+                CarroItem.objects.filter(usuario=user).delete()
+        except StockInsuficienteError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        return Response(
+            {
+                "status": f"Checkout exitoso: {len(creados)} contrato(s) creado(s).",
+                "total_estimado_clp": total_estimado,
+                "alquileres": AlquilerSerializer(creados, many=True).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
 
 class MisAlquileresView(APIView):
+    """
+    Listado de alquileres del usuario autenticado.
+
+    GET /api/v1/mis-alquileres/?estado=ACTIVO
+    El administrador ve todos los contratos; el contratista solo los propios.
+    """
+
     permission_classes = [permissions.IsAuthenticated]
+
     def get(self, request):
-        return Response({"status": "Listado de alquileres contratista"})
+        user = request.user
+        es_admin = user.is_staff or getattr(user, 'role', None) == 'ADMIN'
+
+        qs = Alquiler.objects.select_related(
+            'contratista', 'herramienta', 'herramienta__categoria'
+        )
+        if not es_admin:
+            contratista = getattr(user, 'perfil_contratista', None)
+            qs = qs.filter(contratista=contratista) if contratista else qs.none()
+
+        estado = request.query_params.get('estado')
+        if estado:
+            qs = qs.filter(estado=estado)
+
+        qs = qs.order_by('-fecha_prestamo')
+        return Response({
+            "count": qs.count(),
+            "results": AlquilerSerializer(qs, many=True).data,
+        })
+
 
 class CambiarEstadoAlquilerView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsAdminOrReadOnly]
+    """
+    Cambia el estado de un alquiler.
+
+    PATCH /api/v1/alquileres/<id>/estado/  Body: {"estado": "DEVUELTO"}
+    - Administrador: ACTIVO, DEVUELTO o ATRASADO.
+    - Contratista: solo DEVUELTO y únicamente sobre sus propios contratos.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
     def patch(self, request, pk=None):
-        return Response({"status": "Estado actualizado"})
+        alquiler = get_object_or_404(
+            Alquiler.objects.select_related('herramienta', 'contratista'),
+            pk=pk,
+        )
+        user = request.user
+        es_admin = user.is_staff or getattr(user, 'role', None) == 'ADMIN'
+        contratista = getattr(user, 'perfil_contratista', None)
+
+        if not es_admin and (
+            not contratista or alquiler.contratista_id != contratista.id
+        ):
+            return Response(
+                {"detail": "No tiene permisos sobre este contrato."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        nuevo_estado = request.data.get('estado')
+        estados_validos = dict(Alquiler.ESTADO_ALQUILER)
+        if nuevo_estado not in estados_validos:
+            return Response(
+                {"estado": [
+                    "Valores válidos: " + ", ".join(estados_validos.keys())
+                ]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not es_admin and nuevo_estado != 'DEVUELTO':
+            return Response(
+                {"detail": "El contratista solo puede registrar la devolución "
+                           "de sus alquileres."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if nuevo_estado == 'DEVUELTO' and alquiler.estado == 'DEVUELTO':
+            return Response(
+                {"detail": "El alquiler ya se encuentra devuelto."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            if nuevo_estado == 'DEVUELTO':
+                ahora = timezone.now()
+                alquiler.fecha_devolucion_real = ahora
+                alquiler.estado = 'DEVUELTO'
+                alquiler.save(update_fields=['fecha_devolucion_real', 'estado'])
+
+                herramienta = alquiler.herramienta
+                herramienta.estado = 'DISPONIBLE'
+                horas_usadas = int(
+                    (ahora - alquiler.fecha_prestamo).total_seconds() // 3600
+                )
+                herramienta.horas_uso_acumuladas += max(horas_usadas, 1)
+                herramienta.save(
+                    update_fields=['estado', 'horas_uso_acumuladas']
+                )
+
+                moras_pendientes = (
+                    Alquiler.objects.filter(
+                        contratista=alquiler.contratista,
+                        estado='ATRASADO',
+                    )
+                    .exclude(pk=alquiler.pk)
+                    .exists()
+                )
+                if not moras_pendientes:
+                    alquiler.contratista.bloqueado_por_morosidad = False
+                    alquiler.contratista.save(
+                        update_fields=['bloqueado_por_morosidad']
+                    )
+            elif nuevo_estado == 'ATRASADO':
+                alquiler.estado = 'ATRASADO'
+                alquiler.save(update_fields=['estado'])
+                alquiler.contratista.bloqueado_por_morosidad = True
+                alquiler.contratista.save(
+                    update_fields=['bloqueado_por_morosidad']
+                )
+            else:  # ACTIVO
+                alquiler.estado = 'ACTIVO'
+                alquiler.fecha_devolucion_real = None
+                alquiler.save(
+                    update_fields=['estado', 'fecha_devolucion_real']
+                )
+                herramienta = alquiler.herramienta
+                herramienta.estado = 'EN_USO'
+                herramienta.save(update_fields=['estado'])
+
+        return Response(AlquilerSerializer(alquiler).data)

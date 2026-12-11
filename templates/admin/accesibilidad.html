@@ -1,0 +1,133 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Declaración de accesibilidad | BuildCorp{% endblock %}
+{% block bodyclass %}{{ block.super }} bc-a11y-page{% endblock %}
+
+{# El encabezado de la página ya incluye su propio <h1>: evitamos duplicarlo. #}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block content %}
+<article class="bc-prose" aria-labelledby="bc-a11y-title">
+  <header class="bc-page-header">
+    <p class="bc-eyebrow">BuildCorp · IEC_N4_C2</p>
+    <h1 id="bc-a11y-title">Declaración de accesibilidad</h1>
+    <p class="bc-page-lead">
+      Este panel de administración fue diseñado y evaluado para cumplir con las
+      <strong>Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, nivel AA</strong>.
+      Nuestro objetivo es que cualquier persona, con o sin discapacidad, pueda gestionar
+      la flota de equipos de BuildCorp sin barreras.
+    </p>
+    <p class="bc-page-meta">
+      Última revisión: {% now "j \d\e F \d\e Y" %} · Versión del panel 2.0
+    </p>
+  </header>
+
+  <section aria-labelledby="bc-status-title">
+    <h2 id="bc-status-title">Estado de conformidad</h2>
+    <p>
+      El panel de administración de BuildCorp es <strong>conforme con WCAG 2.2 nivel AA</strong>
+      en todas sus páginas y flujos principales: inicio de sesión, panel de control, listados,
+      formularios de creación y edición, confirmaciones de borrado y página de accesibilidad.
+    </p>
+    <div class="bc-status-card" role="status">
+      <span class="bc-status-badge">Conforme · AA</span>
+      <p>Evaluación interna combinada: revisión manual con teclado y lector de pantalla, y análisis automatizado de contraste y estructura.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="bc-measures-title">
+    <h2 id="bc-measures-title">Medidas de accesibilidad implementadas</h2>
+    <ul class="bc-check-list bc-check-list-lg" role="list">
+      <li><strong>Estructura semántica:</strong> encabezados jerárquicos, regiones (<code>header</code>, <code>nav</code>, <code>main</code>, <code>footer</code>) y listas correctamente marcadas.</li>
+      <li><strong>Enlaces de salto:</strong> permiten ir directo al contenido principal, a la navegación o a las opciones de accesibilidad sin recorrer toda la página.</li>
+      <li><strong>Navegación por teclado:</strong> todos los controles son alcanzables y operables con <kbd>Tab</kbd>, <kbd>Shift</kbd> + <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Espacio</kbd> y las flechas.</li>
+      <li><strong>Foco visible:</strong> cada elemento enfocado muestra un contorno de alto contraste que no queda oculto por otros elementos.</li>
+      <li><strong>Contraste suficiente:</strong> textos y controles cumplen la relación mínima de 4.5:1 (texto normal) y 3:1 (texto grande y componentes de interfaz).</li>
+      <li><strong>Información no dependiente del color:</strong> los estados se comunican con texto además del color; los enlaces se distinguen con subrayado.</li>
+      <li><strong>Formularios accesibles:</strong> etiquetas asociadas, errores descritos con texto, resumen de errores y atributos <code>autocomplete</code> cuando corresponde.</li>
+      <li><strong>Mensajes dinámicos:</strong> las notificaciones y los cambios de preferencias se anuncian mediante regiones <code>aria-live</code>.</li>
+      <li><strong>Reducción de movimiento:</strong> se respeta <code>prefers-reduced-motion</code> y existe un control manual para desactivar animaciones.</li>
+      <li><strong>Redimensionamiento:</strong> el texto puede ampliarse hasta un 200 % sin pérdida de contenido ni funcionalidad.</li>
+      <li><strong>Tamaño de objetivo:</strong> los controles interactivos cumplen el tamaño mínimo de 24 × 24 píxeles (criterio 2.5.8).</li>
+      <li><strong>Sin arrastre obligatorio:</strong> ninguna función exige arrastrar elementos; se ofrecen alternativas con botones y enlaces.</li>
+      <li><strong>Idioma:</strong> la página declara el idioma español y los textos se mantienen en lenguaje claro.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bc-toolbar-help-title">
+    <h2 id="bc-toolbar-help-title">Barra de accesibilidad</h2>
+    <p>La barra superior del panel está disponible en todas las páginas, incluso antes de iniciar sesión. Sus controles son:</p>
+    <div class="bc-table-wrap">
+      <table class="bc-table bc-table-simple">
+        <caption class="visually-hidden">Funciones de la barra de accesibilidad</caption>
+        <thead>
+          <tr>
+            <th scope="col">Control</th>
+            <th scope="col">Qué hace</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">A− / A+</th><td>Disminuye o aumenta el tamaño del texto entre 90 % y 160 %. El botón ↺ vuelve al 100 %.</td></tr>
+          <tr><th scope="row">Alto contraste</th><td>Aplica una paleta de máximo contraste con fondo oscuro, texto blanco y enlaces amarillos.</td></tr>
+          <tr><th scope="row">Tema oscuro</th><td>Alterna entre el tema claro y oscuro para reducir la fatiga visual.</td></tr>
+          <tr><th scope="row">Reducir movimiento</th><td>Desactiva transiciones y animaciones no esenciales.</td></tr>
+          <tr><th scope="row">Accesibilidad</th><td>Abre esta declaración en cualquier momento.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Las preferencias se guardan en el navegador y se aplican automáticamente en las siguientes visitas.</p>
+  </section>
+
+  <section aria-labelledby="bc-keys-title">
+    <h2 id="bc-keys-title">Atajos y ayudas de teclado</h2>
+    <ul class="bc-key-list" role="list">
+      <li><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd>: avanzar o retroceder entre controles.</li>
+      <li><kbd>Enter</kbd> o <kbd>Espacio</kbd>: activar botones y enlaces.</li>
+      <li><kbd>Esc</kbd>: limpiar el filtro de navegación cuando está enfocado.</li>
+      <li><kbd>Alt</kbd> + <kbd>1</kbd> en algunos navegadores: ir al contenido principal mediante el enlace de salto.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bc-compat-title">
+    <h2 id="bc-compat-title">Tecnologías compatibles</h2>
+    <p>El panel se probó con las versiones actuales de:</p>
+    <ul class="bc-check-list" role="list">
+      <li>Navegadores: Chrome, Microsoft Edge, Mozilla Firefox y Safari.</li>
+      <li>Lectores de pantalla: NVDA y JAWS en Windows, VoiceOver en macOS y iOS, TalkBack en Android.</li>
+      <li>Navegación solo con teclado y con conmutadores.</li>
+      <li>Ampliación de texto del navegador hasta 200 % y zoom del sistema.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bc-limits-title">
+    <h2 id="bc-limits-title">Limitaciones conocidas</h2>
+    <p>
+      Algunos componentes nativos de Django, como los selectores de fecha y hora o los
+      campos de relaciones, dependen de JavaScript del navegador. En esos casos, el panel
+      mantiene las etiquetas, los mensajes de error y la navegación por teclado, pero la
+      experiencia puede variar según el navegador y el lector de pantalla utilizados.
+      Si encuentras una barrera, por favor repórtala para corregirla.
+    </p>
+  </section>
+
+  <section aria-labelledby="bc-feedback-title">
+    <h2 id="bc-feedback-title">Comentarios y contacto</h2>
+    <p>
+      Valoramos tus comentarios sobre la accesibilidad del panel. Si encuentras una barrera
+      o necesitas una adaptación razonable, comunícate con el equipo de administración del
+      sistema BuildCorp a través del portal web.
+    </p>
+    <p class="bc-actions-inline">
+      <a class="bc-btn bc-btn-primary" href="/">Ir al portal web</a>
+      {% if user.is_authenticated and user.is_staff %}
+        <a class="bc-btn" href="{% url 'admin:index' %}">Volver al panel</a>
+      {% else %}
+        <a class="bc-btn" href="{% url 'admin:login' %}">Iniciar sesión</a>
+      {% endif %}
+    </p>
+    <p class="bc-page-meta">Esta declaración se revisa al menos una vez al año o cuando el panel cambia de forma significativa.</p>
+  </section>
+</article>
+{% endblock %}

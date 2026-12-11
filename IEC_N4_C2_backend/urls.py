@@ -29,6 +29,8 @@ Estructura de Enrutamiento:
 
 from django.contrib import admin
 from django.urls import path, include, re_path
+
+from api.admin_views import accesibilidad_admin, api_consola_admin
 from drf_spectacular.views import (
     SpectacularAPIView, 
     SpectacularSwaggerView, 
@@ -74,6 +76,10 @@ urlpatterns = [
     # -------------------------------------------------------------------------
     # 2.1. PANEL DE ADMINISTRACIÓN (DJANGO ADMIN)
     # -------------------------------------------------------------------------
+    # Declaración pública de accesibilidad (debe declararse antes de admin/).
+    path('admin/accesibilidad/', accesibilidad_admin, name='admin_accesibilidad'),
+    # Consola de integración frontend → API REST con JSON + JWT.
+    path('admin/api-consola/', api_consola_admin, name='admin_api_consola'),
     path('admin/', admin.site.urls),
 
     # -------------------------------------------------------------------------

@@ -16,11 +16,25 @@ admin.site.site_title = "Portal Admin BuildCorp"
 admin.site.index_title = "Gestión de Flota, Contratos y Morosidad"
 
 
+class BuildCorpAdminMixin:
+    """
+    Base común del admin de BuildCorp.
+
+    - Paginación acotada para listados largos.
+    - Texto legible (no un guion) cuando un campo está vacío.
+    - Los badges usan clases CSS del panel accesible, de modo que respetan
+      el tema oscuro, el alto contraste y los colores forzados del sistema.
+    """
+
+    list_per_page = 20
+    empty_value_display = "Sin información"
+
+
 # ==============================================================================
 # 1. USUARIOS (CustomUser)
 # ==============================================================================
 @admin.register(CustomUser)
-class CustomUserAdmin(UserAdmin):
+class CustomUserAdmin(BuildCorpAdminMixin, UserAdmin):
     list_display = ('username', 'email', 'first_name', 'last_name', 'role_badge', 'is_staff')
     list_filter = ('role', 'is_staff', 'is_superuser', 'is_active')
     search_fields = ('username', 'email', 'first_name', 'last_name')
@@ -37,11 +51,11 @@ class CustomUserAdmin(UserAdmin):
     def role_badge(self, obj):
         if obj.role == 'ADMIN' or obj.is_staff:
             return format_html(
-                '<span style="background-color: #f59e0b; color: black; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-warning">{}</span>',
                 'ADMIN'
             )
         return format_html(
-            '<span style="background-color: #0284c7; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+            '<span class="bc-badge bc-badge-info">{}</span>',
             'CONTRATISTA'
         )
 
@@ -50,7 +64,7 @@ class CustomUserAdmin(UserAdmin):
 # 2. CONTRATISTAS
 # ==============================================================================
 @admin.register(Contratista)
-class ContratistaAdmin(admin.ModelAdmin):
+class ContratistaAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('razon_social', 'rut', 'telefono', 'usuario', 'estado_morosidad_badge')
     list_filter = ('bloqueado_por_morosidad',)
     search_fields = ('razon_social', 'rut', 'usuario__username', 'telefono')
@@ -60,11 +74,11 @@ class ContratistaAdmin(admin.ModelAdmin):
     def estado_morosidad_badge(self, obj):
         if obj.bloqueado_por_morosidad:
             return format_html(
-                '<span style="background-color: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-danger">{}</span>',
                 'BLOQUEADO / MOROSO'
             )
         return format_html(
-            '<span style="background-color: #16a34a; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+            '<span class="bc-badge bc-badge-success">{}</span>',
             'AL DÍA / HABILITADO'
         )
 
@@ -83,7 +97,7 @@ class ContratistaAdmin(admin.ModelAdmin):
 # 3. CATEGORÍAS DE HERRAMIENTAS
 # ==============================================================================
 @admin.register(CategoriaHerramienta)
-class CategoriaHerramientaAdmin(admin.ModelAdmin):
+class CategoriaHerramientaAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('nombre', 'descripcion', 'total_herramientas')
     search_fields = ('nombre', 'descripcion')
 
@@ -96,7 +110,7 @@ class CategoriaHerramientaAdmin(admin.ModelAdmin):
 # 4. HERRAMIENTAS / FLOTA DE OBRA
 # ==============================================================================
 @admin.register(Herramienta)
-class HerramientaAdmin(admin.ModelAdmin):
+class HerramientaAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('codigo_activo', 'nombre', 'categoria', 'precio_diario_clp', 'horas_uso_acumuladas', 'estado_badge')
     list_filter = ('estado', 'categoria')
     search_fields = ('codigo_activo', 'nombre', 'categoria__nombre')
@@ -111,16 +125,16 @@ class HerramientaAdmin(admin.ModelAdmin):
     def estado_badge(self, obj):
         if obj.estado == 'DISPONIBLE':
             return format_html(
-                '<span style="background-color: #16a34a; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-success">{}</span>',
                 'DISPONIBLE'
             )
         elif obj.estado == 'EN_USO':
             return format_html(
-                '<span style="background-color: #2563eb; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-info">{}</span>',
                 'EN USO'
             )
         return format_html(
-            '<span style="background-color: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+            '<span class="bc-badge bc-badge-danger">{}</span>',
             'MANTENIMIENTO'
         )
 
@@ -139,7 +153,7 @@ class HerramientaAdmin(admin.ModelAdmin):
 # 5. ALQUILERES / CONTRATOS
 # ==============================================================================
 @admin.register(Alquiler)
-class AlquilerAdmin(admin.ModelAdmin):
+class AlquilerAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('id', 'contratista', 'herramienta', 'responsable_obra', 'fecha_prestamo', 'fecha_devolucion_estimada', 'estado_contrato_badge')
     list_filter = ('estado', 'fecha_prestamo', 'fecha_devolucion_estimada')
     search_fields = ('contratista__razon_social', 'herramienta__nombre', 'herramienta__codigo_activo', 'responsable_obra', 'firma_digital')
@@ -150,16 +164,16 @@ class AlquilerAdmin(admin.ModelAdmin):
     def estado_contrato_badge(self, obj):
         if obj.estado == 'ACTIVO':
             return format_html(
-                '<span style="background-color: #2563eb; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-info">{}</span>',
                 'ACTIVO'
             )
         elif obj.estado == 'DEVUELTO':
             return format_html(
-                '<span style="background-color: #16a34a; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-success">{}</span>',
                 'DEVUELTO'
             )
         return format_html(
-            '<span style="background-color: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+            '<span class="bc-badge bc-badge-danger">{}</span>',
             'ATRASADO / MOROSO'
         )
 
@@ -168,7 +182,7 @@ class AlquilerAdmin(admin.ModelAdmin):
 # 6. MANTENIMIENTOS
 # ==============================================================================
 @admin.register(Mantenimiento)
-class MantenimientoAdmin(admin.ModelAdmin):
+class MantenimientoAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('id', 'herramienta', 'tipo_badge', 'fecha_ingreso', 'proximo_mantenimiento', 'detalle')
     list_filter = ('tipo', 'fecha_ingreso', 'proximo_mantenimiento')
     search_fields = ('herramienta__nombre', 'herramienta__codigo_activo', 'detalle')
@@ -178,11 +192,11 @@ class MantenimientoAdmin(admin.ModelAdmin):
     def tipo_badge(self, obj):
         if obj.tipo == 'PREVENTIVO':
             return format_html(
-                '<span style="background-color: #0284c7; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+                '<span class="bc-badge bc-badge-info">{}</span>',
                 'PREVENTIVO'
             )
         return format_html(
-            '<span style="background-color: #ea580c; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">{}</span>',
+            '<span class="bc-badge bc-badge-warning">{}</span>',
             'CORRECTIVO'
         )
 
@@ -191,7 +205,7 @@ class MantenimientoAdmin(admin.ModelAdmin):
 # 7. CARRO DE SOLICITUDES
 # ==============================================================================
 @admin.register(CarroItem)
-class CarroItemAdmin(admin.ModelAdmin):
+class CarroItemAdmin(BuildCorpAdminMixin, admin.ModelAdmin):
     list_display = ('id', 'usuario', 'herramienta', 'cantidad', 'fecha_agregado')
     list_filter = ('fecha_agregado',)
     search_fields = ('usuario__username', 'herramienta__nombre', 'herramienta__codigo_activo')

@@ -128,3 +128,88 @@
     3. Descarte de cambios locales no deseados en modelos y plantillas: `git checkout -- api/models.py`
     4. Sincronización e incorporación del código desde GitHub: `git pull origin main`
     5. Reinicio del servicio WSGI para aplicar los cambios en producción: `sudo systemctl restart gunicorn`
+
+---
+
+# PARTE 3: FASE EV4 - SEGURIDAD, INTEGRACIÓN Y AWS
+
+Esta sección documenta las recomendaciones de IA utilizadas para la Evaluación
+N.º 4, su contraste con documentación oficial y la decisión de aplicarlas o
+descartarlas. El objetivo es cumplir el requisito de "Uso de IA" del informe:
+al menos dos recomendaciones obtenidas, validadas y justificadas.
+
+### Bloque 9: Gestión de secretos y configuración reproducible
+
+* **Prompt 9:**
+  > *"Revisa mi settings.py de Django para EV4. Tengo la SECRET_KEY, la contraseña de PostgreSQL y DEBUG=True escritos en el código. Recomiéndame cómo sacarlos del repositorio sin romper el despliegue en EC2 y cómo dejar un ejemplo reproducible para mis compañeros o el docente."*
+
+* **Recomendación de la IA:**
+  * Mover `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, credenciales de PostgreSQL y variables de AWS a variables de entorno.
+  * Usar un archivo `.env` local ignorado por Git y un `.env.example` versionado con valores de ejemplo.
+  * En producción, preferir AWS Systems Manager Parameter Store o AWS Secrets Manager en lugar de un `.env` en disco; el `.env` queda solo para desarrollo.
+  * Fallar al arrancar si `DJANGO_DEBUG=False` y falta `DJANGO_SECRET_KEY` o `DJANGO_ALLOWED_HOSTS`.
+
+* **Validación con documentación oficial:**
+  * Django Deployment Checklist: <https://docs.djangoproject.com/en/stable/howto/deployment/checklist/> (SECRET_KEY, DEBUG, ALLOWED_HOSTS, HTTPS).
+  * Django Settings: <https://docs.djangoproject.com/en/stable/topics/settings/> (lectura de variables de entorno).
+  * AWS Secrets Manager: <https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>.
+
+* **Aplicación en el proyecto:**
+  * `settings.py` ahora lee todo desde el entorno y usa `python-dotenv` solo en desarrollo.
+  * Se crearon `.env.example` y `.gitignore`; `.env` no se versiona.
+  * `requirements.txt` quedó en UTF-8 y con las dependencias reales (`simplejwt`, `drf-spectacular`, `psycopg2-binary`, `gunicorn`, `django-storages`, `boto3`, `whitenoise`).
+
+### Bloque 10: JWT, autorización y consumo desde el frontend
+
+* **Prompt 10:**
+  > *"Mi frontend usa formularios y sesión de Django, pero EV4 exige integración con JSON y JWT. ¿Cómo agrego una consola que obtenga el token, haga CRUD real y no rompa el diseño accesible del admin?"*
+
+* **Recomendación de la IA:**
+  * Mantener las plantillas y el CSS existentes; agregar una página nueva dentro del admin que consuma la API con `fetch`.
+  * Obtener `access` y `refresh` desde `/api/v1/auth/token/`, guardar el access en `sessionStorage` y enviarlo en `Authorization: Bearer`.
+  * Renovar el access con el refresh token ante un `401`.
+  * Renderizar los datos con `textContent` (no `innerHTML`) para evitar XSS.
+  * Ordenar los autenticadores de DRF con JWT primero, para que una cookie de sesión activa no fuerce la validación CSRF cuando se envía un Bearer token.
+
+* **Validación con documentación oficial:**
+  * SimpleJWT: <https://django-rest-framework-simplejwt.readthedocs.io/> (tokens, refresh, header `Bearer`).
+  * DRF Authentication: <https://www.django-rest-framework.org/api-guide/authentication/> (orden de autenticadores y CSRF con SessionAuthentication).
+  * OWASP XSS Prevention: <https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html>.
+
+* **Aplicación en el proyecto:**
+  * Página `/admin/api-consola/` con formulario de token, CRUD de categorías y lectura de herramientas.
+  * Endpoints complementarios reales: `/api/v1/carro/`, `/api/v1/checkout/`, `/api/v1/mis-alquileres/` y `/api/v1/alquileres/<id>/estado/`.
+  * Pruebas automatizadas en `api/tests_ev4.py` (11 casos) que verifican JWT, permisos, CRUD, carro, checkout y devolución.
+
+### Bloque 11: Rate limiting, RDS, S3 y monitoreo
+
+* **Prompt 11:**
+  > *"Para EV4 necesito API Gateway con 2 solicitudes por segundo y ráfaga 5, RDS PostgreSQL separado y cifrado, S3 privado con SSE, CloudWatch con alarma y respaldos RDS. ¿Qué configuración mínima demuestra cada control y qué debo capturar como evidencia?"*
+
+* **Recomendación de la IA:**
+  * API Gateway HTTP API con integración privada hacia la EC2 del backend y throttling por etapa/ruta: rate 2, burst 5; probar con ráfaga de 10 solicitudes y capturar los `429`.
+  * RDS PostgreSQL en subred privada, Security Group que solo acepte 5432 desde el Security Group del backend, cifrado en reposo al crear la instancia y `sslmode=require` en Django.
+  * S3 con Block Public Access, SSE-S3 o SSE-KMS, IAM mínimo y distribución de estáticos con CloudFront + Origin Access Control (o URLs prefirmadas para archivos privados).
+  * CloudWatch: alarma sobre `CPUUtilization` de la EC2 con notificación SNS; retención de logs del backend.
+  * RDS: backups automáticos con retención de 7 días y snapshot manual antes de cambios; explicar que RDS no tiene un parámetro nativo de "cada 7 horas" y que se puede lograr con EventBridge Scheduler + Lambda.
+
+* **Validación con documentación oficial:**
+  * API Gateway throttling: <https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html>.
+  * RDS encryption: <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html>.
+  * S3 Block Public Access: <https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html>.
+  * CloudWatch alarms: <https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html>.
+  * RDS backups: <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html>.
+
+* **Aplicación en el proyecto:**
+  * La configuración, comandos de AWS CLI y capturas esperadas se documentan en `docs/INFORME_EV4.md` y `docs/EVIDENCIAS_EV4.md`.
+  * El backend incluye `sslmode` configurable, almacenamiento S3 opcional (`USE_S3=True`), WhiteNoise como respaldo y logging a consola para CloudWatch.
+
+### Bloque 12: Recomendaciones descartadas y justificación
+
+* **Recomendación descartada 1:** "Desactiva CSRF para simplificar las pruebas de la API".
+  * **Motivo del descarte:** la API ya usa JWT para clientes externos; desactivar CSRF debilitaría el admin y la autenticación por sesión. Se mantuvo CSRF y se ordenaron los autenticadores para que el Bearer token tenga prioridad.
+* **Recomendación descartada 2:** "Guarda el JWT en `localStorage` para que no se pierda al cerrar la pestaña".
+  * **Motivo del descarte:** `localStorage` es accesible desde cualquier script y aumenta el impacto de un XSS. Se usó `sessionStorage`, que se borra al cerrar la pestaña, y se renderiza con `textContent`.
+* **Recomendación descartada 3:** "Usa el usuario `postgres` con la misma contraseña para la aplicación".
+  * **Motivo del descarte:** RDS debe usar un usuario de aplicación con privilegios mínimos; el usuario administrador se reserva para tareas de mantenimiento. La contraseña se gestiona fuera del repositorio.
+

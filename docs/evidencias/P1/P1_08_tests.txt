@@ -1,0 +1,132 @@
+﻿# Evidencia P1-08 - Suite completa de pruebas (20 casos)
+# Nota: los WARNING 401/403/409 son esperados; corresponden a pruebas de permisos y validaciones.
+# Resultado final: Ran 20 tests ... OK
+
+.\.venv\Scripts\python.exe : Creating test database for alias 'default' 
+('file:memorydb_default?mode=memory&cache=shared')...
+En línea: 1 Carácter: 113
++ ... 'CRITICAL'; .\.venv\Scripts\python.exe manage.py test -v 2 *>&1 | Tee ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Creating test d...che=shared')...:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Found 20 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: drf_spectacular, messages, rest_framework, rest_framework_simplejwt, staticfiles, storages
+  Apply all migrations: admin, api, auth, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying api.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying api.0002_alter_alquiler_options_and_more... OK
+  Applying api.0003_carroitem_cantidad... OK
+  Applying api.0004_herramienta_precio_por_dia_and_more... OK
+test_changelist_con_tabla_descriptiva_y_buscador 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_changelist_con_tabla_descriptiva_y_buscador) ... ok
+test_changelist_muestra_insignia_con_texto 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_changelist_muestra_insignia_con_texto) ... ok
+test_dashboard_anonimo_redirige_al_login 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_dashboard_anonimo_redirige_al_login) ... ok
+test_dashboard_del_superusuario 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_dashboard_del_superusuario) ... ok
+test_declaracion_de_accesibilidad_es_publica 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_declaracion_de_accesibilidad_es_publica) ... ok
+test_formulario_de_alta_con_etiquetas_asociadas 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_formulario_de_alta_con_etiquetas_asociadas) ... ok
+test_insignia_de_estado_usa_clase_y_texto 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_insignia_de_estado_usa_clase_y_texto) ... ok
+test_login_accesible (api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_login_accesible) ... ok
+test_staff_sin_permisos_recibe_403_en_paginas_de_modelo 
+(api.tests_admin_accesibilidad.PanelAdminAccesibilidadTests.test_staff_sin_permisos_recibe_403_en_paginas_de_modelo) 
+... WARNING 2026-12-10 22:38:35,015 django.request 18552 11856 Forbidden (Permission denied): /admin/api/herramienta/
+Traceback (most recent call last):
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\core\handl
+ers\exception.py", line 56, in inner
+    response = get_response(request)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\core\handl
+ers\base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\contrib\ad
+min\options.py", line 776, in wrapper
+    return self.admin_site.admin_view(view)(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\utils\deco
+rators.py", line 191, in _view_wrapper
+    result = _process_exception(request, e)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\utils\deco
+rators.py", line 189, in _view_wrapper
+    response = view_func(request, *args, **kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\views\deco
+rators\cache.py", line 79, in _view_wrapper
+    response = view_func(request, *args, **kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\contrib\ad
+min\sites.py", line 248, in inner
+    return view(request, *args, **kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\utils\deco
+rators.py", line 47, in _wrapper
+    return bound_method(*args, **kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\utils\deco
+rators.py", line 191, in _view_wrapper
+    result = _process_exception(request, e)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\utils\deco
+rators.py", line 189, in _view_wrapper
+    response = view_func(request, *args, **kwargs)
+  File "C:\Users\Lenovo\Downloads\IEC_N4_C2_backend-EV4\IEC_N4_C2_backend-EV4\.venv\Lib\site-packages\django\contrib\ad
+min\options.py", line 2313, in changelist_view
+    raise PermissionDenied
+django.core.exceptions.PermissionDenied
+ok
+test_admin_crea_actualiza_y_elimina_categoria 
+(api.tests_ev4.EV4APITestCase.test_admin_crea_actualiza_y_elimina_categoria) ... ok
+test_admin_no_puede_usar_checkout (api.tests_ev4.EV4APITestCase.test_admin_no_puede_usar_checkout) ... WARNING 
+2026-12-10 22:38:42,249 django.request 18552 11856 Forbidden: /api/v1/checkout/
+ok
+test_anonimo_puede_leer_pero_no_escribir (api.tests_ev4.EV4APITestCase.test_anonimo_puede_leer_pero_no_escribir) ... 
+WARNING 2026-12-10 22:38:42,312 django.request 18552 11856 Unauthorized: /api/v1/categorias/
+ok
+test_carro_y_checkout_generan_contratos (api.tests_ev4.EV4APITestCase.test_carro_y_checkout_generan_contratos) ... ok
+test_checkout_sin_stock_devuelve_409 (api.tests_ev4.EV4APITestCase.test_checkout_sin_stock_devuelve_409) ... WARNING 
+2026-12-10 22:38:46,014 django.request 18552 11856 Conflict: /api/v1/checkout/
+ok
+test_consola_api_solo_para_staff (api.tests_ev4.EV4APITestCase.test_consola_api_solo_para_staff) ... ok
+test_contratista_no_puede_crear_categoria (api.tests_ev4.EV4APITestCase.test_contratista_no_puede_crear_categoria) ... 
+WARNING 2026-12-10 22:38:47,873 django.request 18552 11856 Forbidden: /api/v1/categorias/
+ok
+test_contratista_no_puede_marcar_atraso (api.tests_ev4.EV4APITestCase.test_contratista_no_puede_marcar_atraso) ... 
+WARNING 2026-12-10 22:38:49,741 django.request 18552 11856 Forbidden: /api/v1/alquileres/1/estado/
+ok
+test_contratista_ve_sus_alquileres_y_registra_devolucion 
+(api.tests_ev4.EV4APITestCase.test_contratista_ve_sus_alquileres_y_registra_devolucion) ... ok
+test_no_elimina_categoria_con_herramientas (api.tests_ev4.EV4APITestCase.test_no_elimina_categoria_con_herramientas) 
+... WARNING 2026-12-10 22:38:53,570 django.request 18552 11856 Conflict: /api/v1/categorias/1/
+ok
+test_token_incluye_rol_del_usuario (api.tests_ev4.EV4APITestCase.test_token_incluye_rol_del_usuario) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 24.740s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+

@@ -1,0 +1,42 @@
+# =============================================================================
+# BuildCorp - archivos que no deben versionarse
+# =============================================================================
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+*.log
+
+# Herramientas
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Reportes de seguridad generados localmente
+reports/
+zap-report.*
+sonar-report.*

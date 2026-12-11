@@ -1,0 +1,12 @@
+{% load i18n %}
+<button type="button" class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar"
+        aria-label="{% translate 'Mostrar u ocultar la navegación' %}"
+        aria-controls="nav-sidebar" aria-expanded="true"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Navegación del panel' %}">
+  <label for="nav-filter" class="visually-hidden">{% translate 'Filtrar elementos de navegación' %}</label>
+  <input type="search" id="nav-filter"
+         placeholder="{% translate 'Escribir para filtrar…' %}"
+         aria-label="{% translate 'Filtrar elementos de navegación' %}"
+         autocomplete="off">
+  {% include 'admin/app_list.html' with app_list=available_apps show_changelinks=False %}
+</nav>

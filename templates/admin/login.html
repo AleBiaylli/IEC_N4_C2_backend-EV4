@@ -1,0 +1,100 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{% if form.errors %}{% translate "Error:" %} {% endif %}{{ block.super }}{% endblock %}
+
+{% block bodyclass %}{{ block.super }} login bc-login-page{% endblock %}
+
+{% block usertools %}{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{# Sin barra lateral no existe el destino del enlace de salto a la navegación. #}
+{% block skip-nav-link %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="bc-login">
+  <section class="bc-login-card" aria-labelledby="bc-login-title">
+    <p class="bc-eyebrow">BuildCorp · IEC_N4_C2</p>
+    <h1 id="bc-login-title">Inicia sesión en el panel</h1>
+    <p class="bc-login-lead">Acceso exclusivo para administradores y personal autorizado del sistema.</p>
+
+    {% if form.errors and not form.non_field_errors %}
+      <div class="bc-error-summary" role="alert" id="login-error-summary" tabindex="-1">
+        <h2>Revisa los datos ingresados</h2>
+        <ul>
+          {% for field in form %}
+            {% for error in field.errors %}
+              <li><a href="#{{ field.id_for_label }}">{{ error }}</a></li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if form.non_field_errors %}
+      <div class="bc-error-summary" role="alert" id="login-error-summary" tabindex="-1">
+        <h2>No pudimos iniciar tu sesión</h2>
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+      <div class="bc-callout bc-callout-warning" role="status">
+        <p>Ya iniciaste sesión como <strong>{{ username }}</strong>, pero esta cuenta no tiene permisos para acceder al panel de administración.</p>
+      </div>
+    {% endif %}
+
+    <form action="{{ app_path }}" method="post" id="login-form" class="bc-form">
+      {% csrf_token %}
+
+      <div class="bc-field">
+        {{ form.username.errors }}
+        <label for="{{ form.username.id_for_label }}">Usuario</label>
+        {{ form.username }}
+        {% if form.username.help_text %}<p class="help" id="id_username_helptext">{{ form.username.help_text }}</p>{% endif %}
+      </div>
+
+      <div class="bc-field">
+        {{ form.password.errors }}
+        <label for="{{ form.password.id_for_label }}">Contraseña</label>
+        <div class="bc-password-wrap">
+          {{ form.password }}
+          <button type="button" class="bc-password-toggle" data-password-toggle
+                  aria-controls="{{ form.password.id_for_label }}" aria-pressed="false">
+            <span class="visually-hidden">Alternar visibilidad de la contraseña</span>
+            <span aria-hidden="true">Mostrar</span>
+          </button>
+        </div>
+      </div>
+
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <button type="submit" class="bc-btn bc-btn-primary bc-btn-block">Iniciar sesión</button>
+
+      {% url 'admin_password_reset' as password_reset_url %}
+      {% if password_reset_url %}
+        <p class="bc-login-help"><a href="{{ password_reset_url }}">¿Olvidaste tus credenciales?</a></p>
+      {% endif %}
+    </form>
+
+    <hr class="bc-divider">
+
+    <p class="bc-login-footer">
+      <a href="/">Volver al portal web</a>
+      <span aria-hidden="true">·</span>
+      <a href="{% url 'admin_accesibilidad' %}">Declaración de accesibilidad</a>
+    </p>
+  </section>
+
+  <aside class="bc-login-aside" aria-labelledby="bc-login-aside-title">
+    <h2 id="bc-login-aside-title" class="bc-section-title">Panel accesible</h2>
+    <ul class="bc-check-list" role="list">
+      <li>Compatible con lectores de pantalla y navegación por teclado.</li>
+      <li>Contraste y tamaño de texto ajustables.</li>
+      <li>Mensajes de error claros y asociados a cada campo.</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}
