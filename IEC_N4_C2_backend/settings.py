@@ -226,13 +226,13 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # PBKDF2-SHA256 es el hasher por defecto de Django. Se declara de forma
-# explícita para evidenciar la configuración de EV4 y se deja la puerta
+# explícita para evidenciar la configuración y se deja la puerta
 # abierta a Argon2 instalando `argon2-cffi` y agregando su hasher al inicio.
 PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.BCryptSHA256PasswordHasher',
     'django.contrib.auth.hashers.PBKDF2PasswordHasher',
     'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
     'django.contrib.auth.hashers.Argon2PasswordHasher',
-    'django.contrib.auth.hashers.BCryptSHA256PasswordHasher',
     'django.contrib.auth.hashers.ScryptPasswordHasher',
 ]
 

@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Webpay Plus - Transbank</title>
-    <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <style>
         body { 
@@ -21,6 +19,7 @@
             border-radius: 12px;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
             overflow: hidden;
+            position: relative;
         }
         .option-card {
             border: 2px solid #e2e8f0;
@@ -32,7 +31,9 @@
             background: #ffffff;
             position: relative;
         }
-        .option-card.active { border-color: #9333ea; }
+        .option-card:hover { border-color: #c084fc; }
+        .option-card.active { border-color: #9333ea; background-color: #faf5ff; }
+        .option-card.active .card-label { color: #2d3748 !important; }
         .option-card .check-icon { position: absolute; top: 10px; right: 10px; color: #9333ea; display: none; }
         .option-card.active .check-icon { display: block; }
         .btn-webpay-purple {
@@ -42,30 +43,61 @@
             border: none;
             border-radius: 8px;
             padding: 0.8rem;
+            transition: all 0.2s ease;
         }
-        .btn-webpay-purple:hover { background-color: #581c87; color: white; }
+        .btn-webpay-purple:hover:not(:disabled) { background-color: #581c87; color: white; }
+        .btn-webpay-purple:disabled {
+            background-color: #cbd5e1;
+            color: #64748b;
+            cursor: not-allowed;
+        }
         .side-panel { background-color: #fafbfd; border-left: 1px solid #edf2f7; }
+        .brand-badge { opacity: 0.35; transition: all 0.2s ease; }
+        .brand-badge.active-brand { opacity: 1; transform: scale(1.08); box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+        .processing-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.94);
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+        }
     </style>
 </head>
 <body class="py-4 min-vh-100 d-flex flex-column justify-content-center">
 
     <div class="container">
-        <!-- Logo Webpay Transbank -->
-        <div class="mb-4 ps-2">
-            <span class="webpay-brand">webpay<span class="text-danger">.</span></span>
-            <div class="text-muted small" style="margin-top: -8px; font-size: 0.75rem;">transbank.</div>
+        <div class="mb-4 ps-2 d-flex justify-content-between align-items-end" style="max-width: 920px; margin: 0 auto;">
+            <div>
+                <span class="webpay-brand">webpay<span class="text-danger">.</span></span>
+                <div class="text-muted small" style="margin-top: -8px; font-size: 0.75rem;">transbank.</div>
+            </div>
+            <span class="badge bg-light text-secondary border fw-normal">
+                <i class="bi bi-shield-lock-fill text-success me-1"></i> Conexión segura TLS
+            </span>
         </div>
 
         <div class="webpay-container mx-auto">
-            <form method="POST" action="{% url 'procesar_checkout' %}">
+            <div id="processing-overlay" class="processing-overlay">
+                <div class="spinner-border mb-3" style="width: 3rem; height: 3rem; color: #6b21a8;" role="status"></div>
+                <h5 class="fw-bold text-dark mb-1">Autorizando transacción...</h5>
+                <p class="text-muted small mb-0" id="processing-subtitle">Conectando con la entidad financiera emisora</p>
+            </div>
+
+            <form id="webpay-form" method="POST" action="{% url 'procesar_checkout' %}" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="cantidad" value="{{ cantidad }}">
                 <input type="hidden" name="responsable_obra" value="{{ responsable_obra }}">
                 <input type="hidden" name="dias_estimados" value="{{ dias_estimados }}">
                 <input type="hidden" name="firma_digital" value="{{ firma_digital }}">
+                <input type="hidden" name="medio_pago" id="input-medio-pago" value="debito">
 
                 <div class="row g-0">
-                    <!-- Columna Izquierda: Detalle del Arriendo y Medio de Pago -->
+                    <!-- Columna Izquierda -->
                     <div class="col-md-6 p-4 p-lg-5">
                         <div class="d-flex justify-content-between align-items-center mb-4">
                             <div>
@@ -79,11 +111,10 @@
                             </div>
                             <div class="text-end">
                                 <div class="text-muted small">Monto a pagar:</div>
-                                <div class="fs-4 fw-bold text-dark">${{ monto_total }} CLP</div>
+                                <div class="fs-4 fw-bold text-dark" id="display-monto-total" data-monto="{{ monto_total }}">${{ monto_total }} CLP</div>
                             </div>
                         </div>
 
-                        <!-- Detalle del Contrato -->
                         <div class="bg-light p-3 rounded-3 mb-4 border">
                             <div class="small text-muted mb-1">Detalle del Arriendo:</div>
                             <div class="fw-bold text-dark small">{{ herramienta_nombre }}</div>
@@ -95,24 +126,24 @@
 
                         <div class="row g-3">
                             <div class="col-6">
-                                <div class="option-card active" onclick="selectCard(this)">
+                                <div class="option-card active" data-tipo="debito" onclick="selectCard(this)">
                                     <i class="bi bi-check-circle-fill check-icon"></i>
                                     <i class="bi bi-credit-card fs-3 d-block mb-1 text-secondary"></i>
-                                    <span class="fw-bold">Débito</span>
+                                    <span class="fw-bold card-label">Débito</span>
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="option-card" onclick="selectCard(this)">
+                                <div class="option-card" data-tipo="credito" onclick="selectCard(this)">
                                     <i class="bi bi-check-circle-fill check-icon"></i>
-                                    <i class="bi bi-credit-card fs-3 d-block mb-1 text-secondary"></i>
-                                    <span class="fw-bold text-muted">Crédito</span>
+                                    <i class="bi bi-credit-card-2-front fs-3 d-block mb-1 text-secondary"></i>
+                                    <span class="fw-bold text-muted card-label">Crédito</span>
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="option-card" onclick="selectCard(this)">
+                                <div class="option-card" data-tipo="prepago" onclick="selectCard(this)">
                                     <i class="bi bi-check-circle-fill check-icon"></i>
-                                    <i class="bi bi-credit-card fs-3 d-block mb-1 text-secondary"></i>
-                                    <span class="fw-bold text-muted">Prepago</span>
+                                    <i class="bi bi-wallet2 fs-3 d-block mb-1 text-secondary"></i>
+                                    <span class="fw-bold text-muted card-label">Prepago</span>
                                 </div>
                             </div>
                         </div>
@@ -124,39 +155,89 @@
                         </div>
                     </div>
 
-                    <!-- Columna Derecha: Simulación de Entrada de Tarjeta -->
+                    <!-- Columna Derecha -->
                     <div class="col-md-6 p-4 p-lg-5 side-panel d-flex flex-column justify-content-between">
                         <div>
-                            <h6 class="fw-bold mb-4 text-secondary">Ingresa los datos de tu tarjeta:</h6>
+                            <div class="d-flex justify-content-between align-items-center mb-4">
+                                <h6 class="fw-bold mb-0 text-secondary">Ingresa los datos de tu tarjeta:</h6>
+                                <button type="button" id="btn-fill-demo" class="btn btn-link btn-sm p-0 text-decoration-none" style="color: #6b21a8; font-size: 0.78rem;">
+                                    <i class="bi bi-magic"></i> Tarjeta prueba
+                                </button>
+                            </div>
 
-                            <div class="mb-4">
-                                <label class="form-label small text-muted">Banco</label>
-                                <select class="form-select border-0 shadow-sm" required>
-                                    <option value="banco_chile" selected>Banco de Chile / Edwards</option>
-                                    <option value="banco_estado">BancoEstado</option>
-                                    <option value="santander">Banco Santander</option>
-                                    <option value="bci">BCI</option>
+                            <!-- Alerta de validación general -->
+                            <div id="form-validation-alert" class="alert alert-warning py-2 px-3 small mb-3" style="display: none; font-size: 0.8rem;">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                <span id="form-validation-text">Completa todos los campos obligatorios para continuar.</span>
+                            </div>
+
+                            <!-- Selector de Banco (Débito / Prepago) -->
+                            <div class="mb-3" id="grupo-banco">
+                                <label class="form-label small text-muted">Banco <span class="text-danger">*</span></label>
+                                <select name="banco" id="select-banco" class="form-select border-0 shadow-sm">
+                                    <option value="" selected disabled>Selecciona tu banco...</option>
+                                    <option value="Banco de Chile / Edwards">Banco de Chile / Edwards</option>
+                                    <option value="BancoEstado">BancoEstado</option>
+                                    <option value="Banco Santander">Banco Santander</option>
+                                    <option value="BCI">BCI</option>
+                                    <option value="Scotiabank">Scotiabank</option>
+                                    <option value="Itaú">Itaú</option>
                                 </select>
                             </div>
 
-                            <div class="mb-4">
-                                <label class="form-label small text-muted">Número de tarjeta</label>
+                            <!-- Número de Tarjeta -->
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Número de tarjeta <span class="text-danger">*</span></label>
                                 <div class="input-group shadow-sm rounded">
                                     <span class="input-group-text bg-white border-0"><i class="bi bi-credit-card text-muted"></i></span>
-                                    <input type="text" class="form-control border-0" value="4051 8842 3993 7763" readonly>
+                                    <input type="text" name="numero_tarjeta" id="input-card-number" class="form-control border-0" maxlength="19" placeholder="XXXX XXXX XXXX XXXX" autocomplete="off">
+                                    <span class="input-group-text bg-white border-0 small fw-bold text-primary" id="card-brand-label">---</span>
                                 </div>
+                                <div id="card-error-msg" class="text-danger small mt-1" style="display: none; font-size: 0.78rem;">
+                                    <i class="bi bi-exclamation-circle"></i> El número de tarjeta debe tener 16 dígitos válidos.
+                                </div>
+                            </div>
+
+                            <!-- Campos Exclusivos para Crédito -->
+                            <div id="grupo-credito" style="display: none;">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small text-muted">Vencimiento <span class="text-danger">*</span></label>
+                                        <input type="text" name="vencimiento" id="input-exp" class="form-control border-0 shadow-sm" placeholder="MM/AA" maxlength="5" autocomplete="off">
+                                        <div id="exp-error-msg" class="text-danger small mt-1" style="display: none; font-size: 0.75rem;">Fecha inválida o vencida.</div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-muted">Código CVV <span class="text-danger">*</span></label>
+                                        <input type="password" name="cvv" id="input-cvv" class="form-control border-0 shadow-sm" placeholder="3 dígitos" maxlength="3" autocomplete="off">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-muted">Cantidad de cuotas</label>
+                                    <select name="cuotas" id="select-cuotas" class="form-select border-0 shadow-sm"></select>
+                                </div>
+                            </div>
+
+                            <!-- Campo PIN / Clave Dinámica (Débito / Prepago) -->
+                            <div class="mb-3" id="grupo-pin">
+                                <label class="form-label small text-muted">Clave de autorización / PIN <span class="text-danger">*</span></label>
+                                <input type="password" name="pin" id="input-pin" class="form-control border-0 shadow-sm" maxlength="6" placeholder="Ingresa 4 a 6 dígitos" autocomplete="off">
                             </div>
                         </div>
 
-                        <div>
-                            <button type="submit" class="btn btn-webpay-purple w-100 py-3 mb-3">
+                        <div class="mt-3">
+                            <!-- Inicia DESHABILITADO hasta completar todo -->
+                            <button type="submit" id="btn-submit-pago" class="btn btn-webpay-purple w-100 py-3 mb-2" disabled>
                                 Pagar ${{ monto_total }} CLP
                             </button>
+                            <div id="helper-incomplete" class="text-center text-muted small mb-2" style="font-size: 0.75rem;">
+                                Completa los datos de tu medio de pago para habilitar el botón
+                            </div>
 
                             <div class="d-flex justify-content-center align-items-center gap-3 pt-2">
-                                <span class="badge bg-danger px-2 py-1">Redcompra</span>
-                                <span class="badge bg-primary px-2 py-1">VISA</span>
-                                <span class="badge bg-warning text-dark px-2 py-1">Mastercard</span>
+                                <span id="badge-redcompra" class="badge bg-danger px-2 py-1 brand-badge">Redcompra</span>
+                                <span id="badge-visa" class="badge bg-primary px-2 py-1 brand-badge">VISA</span>
+                                <span id="badge-mastercard" class="badge bg-warning text-dark px-2 py-1 brand-badge">Mastercard</span>
                             </div>
                         </div>
                     </div>
@@ -166,10 +247,229 @@
     </div>
 
     <script>
-        function selectCard(element) {
-            document.querySelectorAll('.option-card').forEach(card => card.classList.remove('active'));
-            element.classList.add('active');
+        const cardInput = document.getElementById('input-card-number');
+        const brandLabel = document.getElementById('card-brand-label');
+        const errorMsg = document.getElementById('card-error-msg');
+        const expErrorMsg = document.getElementById('exp-error-msg');
+        const medioPagoInput = document.getElementById('input-medio-pago');
+        const selectBanco = document.getElementById('select-banco');
+        const grupoBanco = document.getElementById('grupo-banco');
+        const grupoCredito = document.getElementById('grupo-credito');
+        const grupoPin = document.getElementById('grupo-pin');
+        const selectCuotas = document.getElementById('select-cuotas');
+        const inputExp = document.getElementById('input-exp');
+        const inputCvv = document.getElementById('input-cvv');
+        const inputPin = document.getElementById('input-pin');
+        const btnSubmit = document.getElementById('btn-submit-pago');
+        const helperIncomplete = document.getElementById('helper-incomplete');
+        const validationAlert = document.getElementById('form-validation-alert');
+        const validationText = document.getElementById('form-validation-text');
+
+        // Poblar cuotas según monto total
+        const rawMonto = document.getElementById('display-monto-total').dataset.monto || "0";
+        const montoNumerico = parseFloat(rawMonto.toString().replace(/\./g, '').replace(',', '.')) || 0;
+
+        function poblarCuotas() {
+            const opciones = [1, 3, 6, 12];
+            selectCuotas.innerHTML = '';
+            opciones.forEach(n => {
+                const valorCuota = Math.round(montoNumerico / n).toLocaleString('es-CL');
+                const opt = document.createElement('option');
+                opt.value = n;
+                opt.textContent = n === 1 
+                    ? `1 cuota de $${valorCuota} CLP (Sin interés)` 
+                    : `${n} cuotas de $${valorCuota} CLP (Precio contado)`;
+                selectCuotas.appendChild(opt);
+            });
         }
+        poblarCuotas();
+
+        // Algoritmo de Luhn
+        function validarLuhn(numero) {
+            const digits = numero.replace(/\D/g, '');
+            if (digits.length !== 16) return false;
+            let sum = 0;
+            for (let i = 0; i < digits.length; i++) {
+                let d = parseInt(digits[digits.length - 1 - i], 10);
+                if (i % 2 === 1) {
+                    d *= 2;
+                    if (d > 9) d -= 9;
+                }
+                sum += d;
+            }
+            return sum % 10 === 0;
+        }
+
+        // Validar fecha de expiración MM/AA (no vencida)
+        function validarFechaExp(val) {
+            if (!/^\d{2}\/\d{2}$/.test(val)) return false;
+            const [mesStr, anioStr] = val.split('/');
+            const mes = parseInt(mesStr, 10);
+            const anio = 2000 + parseInt(anioStr, 10);
+            if (mes < 1 || mes > 12) return false;
+
+            const hoy = new Date();
+            const mesActual = hoy.getMonth() + 1;
+            const anioActual = hoy.getFullYear();
+
+            return anio > anioActual || (anio === anioActual && mes >= mesActual);
+        }
+
+        // Evaluar estado completo del formulario
+        function verificarFormularioCompleto(mostrarMensajes = false) {
+            const tipo = medioPagoInput.value;
+            const digits = cardInput.value.replace(/\D/g, '');
+            const tarjetaValida = validarLuhn(digits);
+
+            if (digits.length === 16 && !tarjetaValida) {
+                errorMsg.style.display = 'block';
+            } else {
+                errorMsg.style.display = 'none';
+            }
+
+            let completo = false;
+            let mensajeFaltante = '';
+
+            if (tipo === 'credito') {
+                const expValida = validarFechaExp(inputExp.value);
+                const cvvValido = /^\d{3}$/.test(inputCvv.value);
+
+                expErrorMsg.style.display = (inputExp.value.length === 5 && !expValida) ? 'block' : 'none';
+
+                if (!tarjetaValida) mensajeFaltante = 'Ingresa un número de tarjeta de crédito válido (16 dígitos).';
+                else if (!expValida) mensajeFaltante = 'Ingresa una fecha de vencimiento válida (MM/AA).';
+                else if (!cvvValido) mensajeFaltante = 'Ingresa el código de seguridad CVV de 3 dígitos.';
+                else completo = true;
+            } else {
+                const bancoSeleccionado = selectBanco.value !== '';
+                const pinValido = /^\d{4,6}$/.test(inputPin.value);
+
+                if (!bancoSeleccionado) mensajeFaltante = 'Selecciona tu banco emisor.';
+                else if (!tarjetaValida) mensajeFaltante = 'Ingresa un número de tarjeta válido (16 dígitos).';
+                else if (!pinValido) mensajeFaltante = 'Ingresa tu clave de autorización / PIN (4 a 6 dígitos).';
+                else completo = true;
+            }
+
+            btnSubmit.disabled = !completo;
+            helperIncomplete.style.display = completo ? 'none' : 'block';
+
+            if (mostrarMensajes && !completo) {
+                validationText.textContent = mensajeFaltante;
+                validationAlert.style.display = 'block';
+            } else {
+                validationAlert.style.display = 'none';
+            }
+
+            return completo;
+        }
+
+        // Cambiar medio de pago
+        function selectCard(element) {
+            document.querySelectorAll('.option-card').forEach(card => {
+                card.classList.remove('active');
+                card.querySelector('.card-label').classList.add('text-muted');
+            });
+            element.classList.add('active');
+            element.querySelector('.card-label').classList.remove('text-muted');
+
+            const tipo = element.dataset.tipo;
+            medioPagoInput.value = tipo;
+
+            if (tipo === 'credito') {
+                grupoBanco.style.display = 'none';
+                grupoPin.style.display = 'none';
+                grupoCredito.style.display = 'block';
+            } else {
+                grupoBanco.style.display = 'block';
+                grupoPin.style.display = 'block';
+                grupoCredito.style.display = 'none';
+                selectCuotas.value = "1";
+            }
+            verificarFormularioCompleto(false);
+        }
+
+        // Detección de marca de tarjeta
+        function actualizarFranquicia(digits) {
+            document.querySelectorAll('.brand-badge').forEach(b => b.classList.remove('active-brand'));
+            if (!digits) {
+                brandLabel.textContent = '---';
+                return;
+            }
+            if (digits.startsWith('4')) {
+                brandLabel.textContent = 'VISA';
+                document.getElementById('badge-visa').classList.add('active-brand');
+            } else if (digits.startsWith('5') || digits.startsWith('2')) {
+                brandLabel.textContent = 'MC';
+                document.getElementById('badge-mastercard').classList.add('active-brand');
+            } else {
+                brandLabel.textContent = 'DEBIT';
+                document.getElementById('badge-redcompra').classList.add('active-brand');
+            }
+        }
+
+        // Listeners en tiempo real
+        cardInput.addEventListener('input', (e) => {
+            const digits = e.target.value.replace(/\D/g, '').substring(0, 16);
+            e.target.value = digits.replace(/(.{4})/g, '$1 ').trim();
+            actualizarFranquicia(digits);
+            verificarFormularioCompleto(false);
+        });
+
+        inputExp.addEventListener('input', (e) => {
+            let val = e.target.value.replace(/\D/g, '').substring(0, 4);
+            if (val.length >= 3) val = val.substring(0, 2) + '/' + val.substring(2);
+            e.target.value = val;
+            verificarFormularioCompleto(false);
+        });
+
+        inputCvv.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '').substring(0, 3);
+            verificarFormularioCompleto(false);
+        });
+
+        inputPin.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '').substring(0, 6);
+            verificarFormularioCompleto(false);
+        });
+
+        selectBanco.addEventListener('change', () => verificarFormularioCompleto(false));
+
+        // Botón rápido para autocompletar tarjeta válida en la demostración
+        document.getElementById('btn-fill-demo').addEventListener('click', () => {
+            if (medioPagoInput.value === 'credito') {
+                cardInput.value = '5412 7500 1234 5674';
+                inputExp.value = '09/29';
+                inputCvv.value = '482';
+            } else {
+                selectBanco.value = 'Banco de Chile / Edwards';
+                cardInput.value = '4051 8842 3993 7763';
+                inputPin.value = '1234';
+            }
+            actualizarFranquicia(cardInput.value.replace(/\D/g, ''));
+            verificarFormularioCompleto(false);
+        });
+
+        // Bloqueo final antes de enviar POST
+        document.getElementById('webpay-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!verificarFormularioCompleto(true)) {
+                return;
+            }
+
+            const overlay = document.getElementById('processing-overlay');
+            const subtitle = document.getElementById('processing-subtitle');
+
+            subtitle.textContent = medioPagoInput.value === 'credito'
+                ? 'Verificando cupo y autorización con emisor de tarjeta...'
+                : `Conectando con ${selectBanco.value}...`;
+
+            overlay.style.display = 'flex';
+            btnSubmit.disabled = true;
+
+            setTimeout(() => {
+                this.submit();
+            }, 1200);
+        });
     </script>
 </body>
 </html>

@@ -3,6 +3,72 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('BuildCorp') }}{% endblock %}
 
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  /* Contenedor alineado a la derecha */
+  #header #user-tools .bc-user-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin-left: 12px !important;
+  }
+
+  /* Estilo base forzando especificidad sobre #user-tools a / button */
+  #header #user-tools .bc-user-actions .bc-btn-nav {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    border-radius: 6px !important;
+    text-decoration: none !important;
+    text-transform: none !important;
+    letter-spacing: 0.2px !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+    background-color: #162032 !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(148, 163, 184, 0.35) !important;
+    line-height: 1.2 !important;
+    box-shadow: none !important;
+  }
+
+  #header #user-tools .bc-user-actions .bc-btn-nav:hover {
+    background-color: #1e293b !important;
+    border-color: #f3c65f !important;
+    color: #ffffff !important;
+  }
+
+  /* Botón dorado "Panel de monitoreo" */
+  #header #user-tools .bc-user-actions .bc-btn-portal {
+    background-color: #f3c65f !important;
+    color: #0f172a !important;
+    border-color: #f3c65f !important;
+    font-weight: 600 !important;
+  }
+
+  #header #user-tools .bc-user-actions .bc-btn-portal:hover {
+    background-color: #e2b44b !important;
+    border-color: #e2b44b !important;
+    color: #0f172a !important;
+  }
+
+  /* Botón "Cerrar sesión" */
+  #header #user-tools .bc-user-actions .bc-btn-logout {
+    font-family: inherit !important;
+    margin: 0 !important;
+  }
+
+  #header #user-tools .bc-user-actions .bc-btn-logout:hover {
+    background-color: rgba(239, 68, 68, 0.2) !important;
+    border-color: rgba(239, 68, 68, 0.6) !important;
+    color: #fca5a5 !important;
+  }
+</style>
+{% endblock %}
+
 {% block branding %}
 <div id="site-name" class="bc-brand">
   <a class="bc-brand-link" href="{% url 'admin:index' %}">
@@ -16,6 +82,24 @@
     <span class="visually-hidden">{% translate "— ir al inicio del panel" %}</span>
   </a>
 </div>
+
 {% endblock %}
+<div id="user-tools">
+    {% block welcome-msg %}
+        <span>{% translate 'Hola,' %} <strong>{% firstof user.get_short_name user.get_username %}</strong></span>
+    {% endblock %}
+    {% block userlinks %}
+        <div class="bc-user-actions">
+            <a href="{{ site_url|default:'/' }}" class="bc-btn-nav bc-btn-portal">{% translate 'Panel de monitoreo' %}</a>
+            {% if user.has_usable_password %}
+                <a href="{% url 'admin:password_change' %}" class="bc-btn-nav">{% translate 'Cambiar contraseña' %}</a>
+            {% endif %}
+            <form id="logout-form" method="post" action="{% url 'admin:logout' %}" style="display: inline; margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="bc-btn-nav bc-btn-logout">{% translate 'Cerrar sesión' %}</button>
+            </form>
+        </div>
+    {% endblock %}
+</div>
 
 {% block nav-global %}{% endblock %}
